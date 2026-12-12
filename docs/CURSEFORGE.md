@@ -1,12 +1,11 @@
-# TextMeta — CurseForge project page text
+# TextMeta  ECurseForge project page text
 
 ## Project settings
 - Name: TextMeta / Slug: textmeta
-- Summary (max 250 chars): Per-character text metadata library: color, size, font, ruby (furigana) and scheduled animation effects for chat, signs, tooltips, boss bars, titles and more. 文字単位の装飾(ルビ・演出)ライブラリ。
-- Category: Library & API (and/or Miscellaneous / Utility)
+- Summary (max 250 chars): Per-character text metadata library: color, size, font, ruby (furigana) and scheduled animation effects for chat, signs, tooltips, boss bars, titles and more. 斁E��単位�E裁E��(ルビ�E演�E)ライブラリ、E- Category: Library & API (and/or Miscellaneous / Utility)
 - License: MIT License
-- Source: https://github.com/repairbear/textmeta
-- Issues: https://github.com/repairbear/textmeta/issues
+- Source: https://github.com/repairbear213-crypto/textmeta
+- Issues: https://github.com/repairbear213-crypto/textmeta/issues
 
 ## File upload
 - Game version: 1.20.1 / Mod loader: Forge / Java: 17
@@ -19,22 +18,21 @@
 
 **TextMeta** lets you attach metadata to individual characters: color, size, font, bold/italic, **ruby (furigana)** and **scheduled animation effects**. It works anywhere Minecraft draws a text component: chat, signs, item tooltips, the hotbar item name, boss bars, titles and the action bar.
 
-**TextMeta** は文字ごとに色・サイズ・フォント・装飾・**ルビ**・**スケジュール演出**を付けられるライブラリMod。チャット、看板、ツールチップ、ホットバーのアイテム名、ボスバー、タイトル、アクションバーで使えます。
-
+**TextMeta** は斁E��ごとに色・サイズ・フォント�E裁E��・**ルチE*・**スケジュール演�E**を付けられるライブラリMod。チャチE��、看板、ツールチップ、�EチE��バ�EのアイチE��名、�Eスバ�E、タイトル、アクションバ�Eで使えます、E
 ### Syntax
-`{{text}key=value,...}` — groups can be nested.
+`{{text}key=value,...}`  Egroups can be nested.
 
 ```
-{{漢字}ruby=かんじ,color=gold}
+{{漢字}ruby=かんぁEcolor=gold}
 {{WAVE}fx=wave,color=red}
-{{{{{{ダイア}fx=wave}{{モンド}fx="spin(turns=2) tilt(dir=right,deg=25)"}}color=aqua}{{の}size=0.5}{{剣}fx="rainbow+wave"}}ruby=最も使い慣れた剣}
+{{{{{{ダイア}fx=wave}{{モンド}fx="spin(turns=2) tilt(dir=right,deg=25)"}}color=aqua}{{の}size=0.5}{{剣}fx="rainbow+wave"}}ruby=最も使ぁE�Eれた剣}
 ```
 
 ### Features
 - Ruby with automatic spacing, nested / overlapping decoration
-- Effects: bob, wave, shake, spin, tilt, fade (color change), rainbow — in sequences, in parallel, with cooldown (`cooldown=10~20`)
+- Effects: bob, wave, shake, spin, tilt, fade (color change), rainbow  Ein sequences, in parallel, with cooldown (`cooldown=10~20`)
 - Translation keys: give any lang key an effect with a resource pack (`assets/textmeta/key_styles.json`)
 - `/textmetademo`: interactive demo screen
 - Works client-only or server-only. If a Mixin cannot be applied the game does not crash.
 
-Docs & source: https://github.com/repairbear/textmeta
+Docs & source: https://github.com/repairbear213-crypto/textmeta

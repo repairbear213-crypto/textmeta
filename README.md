@@ -1,0 +1,94 @@
+# TextMeta
+
+Per-character text metadata library for Minecraft Forge 1.20.1 — color, size, font, ruby (furigana) and scheduled animation effects, usable anywhere Minecraft renders a text Component (chat, signs, tooltips, hotbar item name, boss bar, title, action bar, ...).
+
+Minecraft Forge 1.20.1 向けの、文字単位メタデータ(色・サイズ・フォント・ルビ・スケジュール演出)ライブラリMod。チャット、看板、ツールチップ、ホットバーのアイテム名、ボスバー、タイトル、アクションバーなど、Component を描画するあらゆる場所で使えます。
+
+- Mod ID: `textmeta` / License: MIT / Author: repairbear
+- Works client-only or server-only (the server side only adds `/textmeta` commands). No other mod required.
+
+## Syntax / 記法
+
+```
+{{target text}key=value,key=value,flag}
+```
+
+Quote values that contain `,` `}` or spaces: `ruby="a,b"`. `\` escapes the next character. Invalid markup is shown as plain text.
+
+| Key | Example | Notes |
+|---|---|---|
+| color | `red`, `#FF8800` | vanilla style |
+| bold / italic / underline / strike / obfuscated, `format=bold\|italic` | `bold` | vanilla style |
+| font | `font=minecraft:alt` | vanilla style |
+| size | `size=2` (0.25–4) | multiplies when nested |
+| ruby (rubi), ruby_size | `ruby=かんじ` `ruby_size=0.8` | over the whole group |
+| fx | `fx=wave` / `fx="step step+step"` | see below |
+| cooldown, stagger, delay, repeat | `cooldown=10~20` | cycle control |
+
+### Nesting / 入れ子
+
+```
+{{{{{{ダイア}fx=wave}{{モンド}fx="spin(turns=2) tilt(dir=right,deg=25)"}}color=aqua}{{の}size=0.5}{{剣}fx="rainbow+wave"}}ruby=最も使い慣れた剣}
+```
+
+Colors/format/font: inner wins · size: multiplied · effects: each layer plays independently · ruby: whole group.
+
+### Effects / 演出
+
+Sequence with spaces (or `>`), parallel with `+`: `fx="fade(from=none,to=blue,time=1) bob(time=1) spin(turns=2)"`
+
+| Name | Arguments |
+|---|---|
+| bob / wave | speed (Hz), amp (px), phase, time |
+| shake | speed, amp, time |
+| spin | speed (turns/s), turns, dir=cw\|ccw, ease=smooth\|linear |
+| tilt | dir=left\|right\|up\|down, deg, in, hold, back=same\|fast, out |
+| fade | from, to (color / none), time |
+| rainbow | speed, sat (default 0.35), bri, spread |
+
+### Translation keys / 翻訳キー
+
+`assets/textmeta/key_styles.json` in any resource pack (reload with F3+T):
+
+```json
+{ "attribute.name.generic.attack_damage": "fx=wave,color=gold" }
+```
+
+Markup inside lang values (`"key": "{{text}fx=wave}"`) also works; `%s` arguments are preserved.
+
+## Commands
+
+- `/textmeta preview <markup>`, `/textmeta say <markup>` (op)
+- `/textmetademo` (client): interactive demo with free input
+
+## API
+
+```java
+Component c = TextMetaApi.parse("{{漢字}ruby=かんじ}");        // common (server safe)
+Component t = TextMetaApi.transform(component);                 // resolve markup in an existing Component
+TextEffects.register(new ResourceLocation("mymod", "bounce"), params -> new MyEffect(params));
+```
+
+## Compatibility & performance notes
+
+- One Mixin hook on Font's per-glyph output, plus two small ones on Component → text conversion. Ordinary glyphs return after a single field check. No replacement of vanilla rendering and no tooltip/GUI-specific hooks.
+- The Mixin config is `required: false`: if a Mixin cannot be applied (e.g. another mod conflicts), the game does not crash — only color/format/font remain.
+- All parsing is bounded (input length, nesting depth, work budget); decoded data is cached.
+- Known limitations: size changes do not affect layout measurement (tooltip box width, wrapping); underline/strikethrough do not follow rotation or scaling; ruby does not change line height (a blank line is added in tooltips; use the vanilla "Line Spacing" option for chat).
+
+## Building
+
+Requires JDK 17.
+
+```
+./gradlew build        # jar: build/libs/textmeta-1.20.1-<version>.jar
+./gradlew runClient
+```
+
+## Config (`config/textmeta-client.toml`)
+
+`animations`, `rubyScale`, `markup.chat`, `markup.tooltip`, `markup.render`, `markup.tooltipRubySpacer`
+
+## License
+
+MIT — see [LICENSE](LICENSE).

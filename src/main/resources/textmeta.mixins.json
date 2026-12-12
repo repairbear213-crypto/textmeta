@@ -1,0 +1,16 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.repair.textmeta.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "textmeta.refmap.json",
+  "mixins": [],
+  "client": [
+    "FontStringRenderOutputMixin",
+    "FontMarkupMixin",
+    "ClientLanguageMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

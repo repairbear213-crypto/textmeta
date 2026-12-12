@@ -1,0 +1,25 @@
+# Gradle / build
+.gradle/
+build/
+out/
+run/
+run-data/
+logs/
+*.log
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.classpath
+.project
+.settings/
+eclipse/
+bin/
+
+# OS
+.DS_Store
+Thumbs.db

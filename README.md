@@ -2,12 +2,9 @@
 
 Per-character text metadata library for Minecraft Forge 1.20.1 — color, size, font, ruby (furigana) and scheduled animation effects, usable anywhere Minecraft renders a text Component (chat, signs, tooltips, hotbar item name, boss bar, title, action bar, ...).
 
-Minecraft Forge 1.20.1 向けの、文字単位メタデータ(色・サイズ・フォント・ルビ・スケジュール演出)ライブラリMod。チャット、看板、ツールチップ、ホットバーのアイテム名、ボスバー、タイトル、アクションバーなど、Component を描画するあらゆる場所で使えます。
-
-- Mod ID: `textmeta` / License: MIT / Author: repairbear
 - Works client-only or server-only (the server side only adds `/textmeta` commands). No other mod required.
 
-## Syntax / 記法
+## Syntax
 
 ```
 {{target text}key=value,key=value,flag}
@@ -21,11 +18,11 @@ Quote values that contain `,` `}` or spaces: `ruby="a,b"`. `\` escapes the next 
 | bold / italic / underline / strike / obfuscated, `format=bold\|italic` | `bold` | vanilla style |
 | font | `font=minecraft:alt` | vanilla style |
 | size | `size=2` (0.25–4) | multiplies when nested |
-| ruby (rubi), ruby_size | `ruby=かんじ` `ruby_size=0.8` | over the whole group |
+| ruby (rubi), ruby_size | `ruby=abcde` `ruby_size=0.8` | over the whole group |
 | fx | `fx=wave` / `fx="step step+step"` | see below |
 | cooldown, stagger, delay, repeat | `cooldown=10~20` | cycle control |
 
-### Nesting / 入れ子
+### Nesting
 
 ```
 {{{{{{ダイア}fx=wave}{{モンド}fx="spin(turns=2) tilt(dir=right,deg=25)"}}color=aqua}{{の}size=0.5}{{剣}fx="rainbow+wave"}}ruby=最も使い慣れた剣}
@@ -33,7 +30,7 @@ Quote values that contain `,` `}` or spaces: `ruby="a,b"`. `\` escapes the next 
 
 Colors/format/font: inner wins · size: multiplied · effects: each layer plays independently · ruby: whole group.
 
-### Effects / 演出
+### Effects
 
 Sequence with spaces (or `>`), parallel with `+`: `fx="fade(from=none,to=blue,time=1) bob(time=1) spin(turns=2)"`
 
@@ -46,7 +43,7 @@ Sequence with spaces (or `>`), parallel with `+`: `fx="fade(from=none,to=blue,ti
 | fade | from, to (color / none), time |
 | rainbow | speed, sat (default 0.35), bri, spread |
 
-### Translation keys / 翻訳キー
+### Translation keys
 
 `assets/textmeta/key_styles.json` in any resource pack (reload with F3+T):
 

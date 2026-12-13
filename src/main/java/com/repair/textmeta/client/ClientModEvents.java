@@ -24,6 +24,6 @@ public final class ClientModEvents {
 
     @SubscribeEvent
     public static void onReloadListeners(RegisterClientReloadListenersEvent e) {
-        e.registerReloadListener(new KeyStyleLoader());
+        e.registerReloadListener(new ResourceStyleLoader());
     }
 }

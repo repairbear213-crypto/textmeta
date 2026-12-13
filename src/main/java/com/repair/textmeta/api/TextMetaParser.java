@@ -21,6 +21,7 @@ public final class TextMetaParser {
     private static final class Ctx {
         final String src;
         int budget = BUDGET;
+        boolean resolve = true;      // metadata_key を解決するか(定義自身の解釈では false)
         Ctx(String src) { this.src = src; }
     }
 
@@ -28,11 +29,14 @@ public final class TextMetaParser {
 
     private TextMetaParser() {}
 
-    public static List<Span> parse(String src) {
+    public static List<Span> parse(String src) { return parse(src, true); }
+
+    private static List<Span> parse(String src, boolean resolve) {
         List<Span> out = new ArrayList<>();
         int n = src.length();
         if (n > MAX_INPUT) { out.add(new Span(src, new ArrayList<>())); return out; }
         Ctx ctx = new Ctx(src);
+        ctx.resolve = resolve;
         StringBuilder plain = new StringBuilder();
         int i = 0;
         while (i < n) {
@@ -54,11 +58,47 @@ public final class TextMetaParser {
         return out;
     }
 
-    /** "fx=wave,color=gold" のようなメタデータ部分だけを解釈(リソースの key_styles.json 用)。 */
+    /**
+     * 先頭から「閉じたマークアップとして完結している」部分の長さ。閉じていない {{ が見つかった位置で止まる
+     * (入力途中とみなして、それ以降は無視するため)。看板の入力幅の判定などに使う。
+     */
+    public static int completeLength(String src) {
+        int n = src.length();
+        if (n > MAX_INPUT) return n;
+        Ctx ctx = new Ctx(src);
+        int i = 0;
+        while (i < n) {
+            char c = src.charAt(i);
+            if (c == '\\' && i + 1 < n) { i += 2; continue; }
+            if (c == '{' && i + 1 < n && src.charAt(i + 1) == '{') {
+                if (ctx.budget <= 0) return i;
+                Group g = readGroup(ctx, i + 2, Math.min(n, i + 2 + MAX_GROUP), 0);
+                if (g == null) return i;
+                i = g.end();
+                continue;
+            }
+            i++;
+        }
+        return n;
+    }
+
+    /** マークアップを解釈したあとに画面へ見える文字だけを連結したもの(入力途中の末尾は含めない)。 */
+    public static String visibleText(String src) {
+        String head = src.substring(0, completeLength(src));
+        StringBuilder sb = new StringBuilder(head.length());
+        for (Span s : parse(head)) sb.append(s.text());
+        return sb.toString();
+    }
+
+    /** "fx=wave,color=gold" のようなメタデータ部分だけを解釈(metadata_key の定義用。参照は解決しない)。 */
     @Nullable
-    public static TextMeta parseMeta(String body) {
-        for (Span s : parse("{{x}" + body + "}")) {
-            if (!s.layers().isEmpty()) return s.layers().get(0).withBase(null);
+    public static TextMeta parseMeta(String body) { return parseMeta(body, false); }
+
+    /** @param resolve true なら metadata_key を登録済みの定義で解決する(翻訳キー定義が名前付きスタイルを参照する場合など)。 */
+    @Nullable
+    public static TextMeta parseMeta(String body, boolean resolve) {
+        for (Span s : parse("{{x}" + body + "}", resolve)) {
+            if (!s.layers().isEmpty()) return s.layers().get(0).withBase(null).withoutStyleKey();
         }
         return null;
     }
@@ -134,6 +174,7 @@ public final class TextMetaParser {
         for (Span s : leaves) base.append(s.text());
         b.base(base.toString());
         TextMeta m = b.build();
+        if (c.resolve) m = StyleRegistry.resolve(m);
         if (!m.isEmpty()) {
             for (Span s : leaves) s.layers().add(0, m);           // 外側のグループほど先頭
         }

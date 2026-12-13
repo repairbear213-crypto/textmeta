@@ -39,6 +39,7 @@ public final class TextMetaCodec {
         if (m.ruby() != null) { sb.append("ruby="); escape(sb, m.ruby()); sb.append(';'); }
         if (m.rubySize() > 0f) sb.append("ruby_size=").append(m.rubySize()).append(';');
         if (m.ruby() != null && m.base() != null) { sb.append("base="); escape(sb, m.base()); sb.append(';'); }
+        if (m.styleKey() != null) { sb.append("style="); escape(sb, m.styleKey()); sb.append(';'); }
         if (m.fx() != null) { sb.append("fx="); escape(sb, m.fx()); sb.append(';'); }
         if (m.cooldownMin() > 0f || m.cooldownMax() > 0f) {
             sb.append("cooldown=").append(m.cooldownMin()).append('~').append(m.cooldownMax()).append(';');
@@ -107,7 +108,7 @@ public final class TextMetaCodec {
             else cur.append(c);
         }
         if (cur.length() > 0) apply(b, cur.toString());
-        TextMeta m = b.build();
+        TextMeta m = StyleRegistry.resolve(b.build());   // 定義が読み込まれていれば、ここで metadata_key を解決する
         return m.needsCustomRender() ? m : TextMeta.EMPTY;
     }
 
@@ -116,7 +117,7 @@ public final class TextMetaCodec {
         if (eq <= 0) return;
         String k = entry.substring(0, eq), v = entry.substring(eq + 1);
         switch (k) {
-            case "size", "ruby", "ruby_size", "fx", "cooldown", "stagger", "delay", "repeat" -> b.set(k, v);
+            case "size", "ruby", "ruby_size", "style", "fx", "cooldown", "stagger", "delay", "repeat" -> b.set(k, v);
             case "base" -> b.base(v);
             default -> { if (k.startsWith("p.")) b.extra(k.substring(2), v); }
         }

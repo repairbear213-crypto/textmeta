@@ -46,6 +46,24 @@ Sequence with spaces (or `>`), parallel with `+`: `fx="fade(from=none,to=blue,ti
 | fade | from, to (color / none), time |
 | rainbow | speed, sat (default 0.35), bri, spread |
 
+### Named styles / 名前付きスタイル (`metadata_key`)
+
+Long specifications can be defined once in a resource pack and referenced by a short key, which helps where the input length is limited (signs, anvil, chat).
+
+`assets/<namespace>/textmeta_styles.json`:
+
+```json
+{ "intro": "fx=\"fade(from=none,to=gold,time=1) wave(time=3)\",cooldown=5~10,color=gold" }
+```
+
+```
+{{Hello}metadata_key=intro}          // namespace omitted = textmeta:   (aliases: style=, mk=)
+{{Hello}metadata_key=mymod:intro}
+```
+
+Values written next to `metadata_key` win over the definition. Definitions cannot reference other definitions. Colour/format/font from a definition are applied when the text is parsed on the client (chat, tooltips, signs, hotbar...); if the text was parsed on the server (`/textmeta say`), only effects, size and ruby are resolved on the client.
+`/textmetademo` → **Styles** tab lists what is loaded.
+
 ### Translation keys / 翻訳キー
 
 `assets/textmeta/key_styles.json` in any resource pack (reload with F3+T):
@@ -59,14 +77,15 @@ Markup inside lang values (`"key": "{{text}fx=wave}"`) also works; `%s` argument
 ## Commands
 
 - `/textmeta preview <markup>`, `/textmeta say <markup>` (op)
-- `/textmetademo` (client): interactive demo with free input
+- `/textmetademo` (client): tabs - **Editor** (free input), **Effects** (every effect key with preview, including other mods'), **Styles** (resource-pack definitions)
 
 ## API
 
 ```java
 Component c = TextMetaApi.parse("{{漢字}ruby=かんじ}");        // common (server safe)
 Component t = TextMetaApi.transform(component);                 // resolve markup in an existing Component
-TextEffects.register(new ResourceLocation("mymod", "bounce"), params -> new MyEffect(params));
+TextEffects.register(new ResourceLocation("mymod", "bounce"), params -> new MyEffect(params),
+        new EffectInfo("Bouncing", "speed amp", "mymod:bounce"));   // shown in the demo screen's Effects tab
 ```
 
 ## Compatibility & performance notes
@@ -88,7 +107,7 @@ Requires JDK 17.
 
 ## Config (`config/textmeta-client.toml`)
 
-`animations`, `rubyScale`, `markup.chat`, `markup.tooltip`, `markup.render`, `markup.tooltipRubySpacer`
+`animations`, `rubyScale`, `markup.chat`, `markup.tooltip`, `markup.render`, `markup.tooltipRubySpacer`, `markup.signInput`
 
 ## License
 

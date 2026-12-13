@@ -32,6 +32,7 @@ public final class TextMeta {
     @Nullable private final String ruby;
     private final float rubySize;               // 0 = 設定の既定値を使う
     @Nullable private final String base;        // ルビを振る本文(幅計算用)。パーサが自動で入れる
+    @Nullable private final String styleKey;    // metadata_key(未解決の場合のみ保持。解決済みなら null)
     @Nullable private final String fx;
     private final float cooldownMin, cooldownMax, stagger, delay;
     private final int repeat;
@@ -42,13 +43,13 @@ public final class TextMeta {
 
     private TextMeta(Builder b) {
         color = b.color; size = b.size; font = b.font; flags = b.flags; ruby = b.ruby; fx = b.fx;
-        rubySize = b.rubySize; base = b.ruby == null ? null : b.base;
+        rubySize = b.rubySize; base = b.ruby == null ? null : b.base; styleKey = b.styleKey;
         cooldownMin = b.cdMin; cooldownMax = Math.max(b.cdMin, b.cdMax);
         stagger = b.stagger; delay = b.delay; repeat = b.repeat;
         extras = b.extras.isEmpty() ? Map.of() : Collections.unmodifiableMap(new TreeMap<>(b.extras));
         timeline = fx == null ? null : Timeline.compile(fx, extras, cooldownMin, cooldownMax, stagger, delay, repeat);
-        custom = size != 1f || ruby != null || timeline != null;
-        hash = Objects.hash(color, size, font, flags, ruby, rubySize, base, fx, cooldownMin, cooldownMax, stagger, delay, repeat, extras);
+        custom = size != 1f || ruby != null || timeline != null || styleKey != null;
+        hash = Objects.hash(color, size, font, flags, ruby, rubySize, base, styleKey, fx, cooldownMin, cooldownMax, stagger, delay, repeat, extras);
     }
 
     public int color() { return color; }
@@ -58,6 +59,7 @@ public final class TextMeta {
     @Nullable public String ruby() { return ruby; }
     public float rubySize() { return rubySize; }
     @Nullable public String base() { return base; }
+    @Nullable public String styleKey() { return styleKey; }
     @Nullable public String fx() { return fx; }
     public float cooldownMin() { return cooldownMin; }
     public float cooldownMax() { return cooldownMax; }
@@ -71,9 +73,36 @@ public final class TextMeta {
     public Builder toBuilder() {
         Builder b = new Builder();
         b.color = color; b.size = size; b.font = font; b.flags = flags; b.ruby = ruby; b.rubySize = rubySize;
-        b.base = base; b.fx = fx; b.cdMin = cooldownMin; b.cdMax = cooldownMax; b.stagger = stagger;
+        b.base = base; b.styleKey = styleKey; b.fx = fx; b.cdMin = cooldownMin; b.cdMax = cooldownMax; b.stagger = stagger;
         b.delay = delay; b.repeat = repeat; b.extras.putAll(extras);
         return b;
+    }
+
+    /** 明示された(既定値と異なる)値だけを上書きして重ねる。metadata_key の解決に使う。結果の styleKey は null。 */
+    public TextMeta overlay(TextMeta o) {
+        Builder b = toBuilder();
+        if (o.color >= 0) b.color = o.color;
+        if (o.size != 1f) b.size = o.size;
+        if (o.font != null) b.font = o.font;
+        b.flags |= o.flags;
+        if (o.ruby != null) b.ruby = o.ruby;
+        if (o.rubySize > 0f) b.rubySize = o.rubySize;
+        if (o.base != null) b.base = o.base;
+        if (o.fx != null) b.fx = o.fx;
+        if (o.cooldownMin > 0f || o.cooldownMax > 0f) { b.cdMin = o.cooldownMin; b.cdMax = o.cooldownMax; }
+        if (o.stagger != 0f) b.stagger = o.stagger;
+        if (o.delay != 0f) b.delay = o.delay;
+        if (o.repeat != 0) b.repeat = o.repeat;
+        for (Map.Entry<String, String> e : o.extras.entrySet()) b.extra(e.getKey(), e.getValue());
+        b.styleKey = null;
+        return b.build();
+    }
+
+    public TextMeta withoutStyleKey() {
+        if (styleKey == null) return this;
+        Builder b = toBuilder();
+        b.styleKey = null;
+        return b.build();
     }
 
     public TextMeta withBase(@Nullable String newBase) {
@@ -82,7 +111,7 @@ public final class TextMeta {
         return b.build();
     }
 
-    public boolean isEmpty() { return color < 0 && size == 1f && font == null && flags == 0 && ruby == null && fx == null; }
+    public boolean isEmpty() { return color < 0 && size == 1f && font == null && flags == 0 && ruby == null && fx == null && styleKey == null; }
     /** vanilla では表現できない要素(size/ruby/演出)を含むか */
     public boolean needsCustomRender() { return custom; }
 
@@ -110,7 +139,7 @@ public final class TextMeta {
         if (!(o instanceof TextMeta t)) return false;
         return color == t.color && Float.compare(size, t.size) == 0 && flags == t.flags
                 && Objects.equals(font, t.font) && Objects.equals(ruby, t.ruby) && Objects.equals(base, t.base)
-                && rubySize == t.rubySize && Objects.equals(fx, t.fx)
+                && rubySize == t.rubySize && Objects.equals(styleKey, t.styleKey) && Objects.equals(fx, t.fx)
                 && cooldownMin == t.cooldownMin && cooldownMax == t.cooldownMax && stagger == t.stagger
                 && delay == t.delay && repeat == t.repeat && extras.equals(t.extras);
     }
@@ -126,6 +155,7 @@ public final class TextMeta {
         String ruby;
         float rubySize;
         String base;
+        String styleKey;
         String fx;
         float cdMin, cdMax, stagger, delay;
         int repeat;
@@ -145,6 +175,7 @@ public final class TextMeta {
             base = (b == null || b.isEmpty()) ? null : (b.length() > MAX_RUBY_LENGTH ? b.substring(0, MAX_RUBY_LENGTH) : b);
             return this;
         }
+        public Builder styleKey(@Nullable String key) { styleKey = key == null ? null : StyleRegistry.normalize(key); return this; }
         public Builder fx(@Nullable String spec) {
             if (spec == null) { fx = null; return this; }
             String v = spec.trim();
@@ -196,6 +227,7 @@ public final class TextMeta {
                     }
                 }
                 case "ruby", "rubi" -> ruby(value);
+                case "metadata_key", "style", "mk" -> styleKey(value);
                 case "ruby_size", "rubysize" -> { Float f = parseFloat(value); if (f != null) rubySize(f); }
                 case "fx", "mod_format" -> fx(value);
                 case "cooldown" -> {

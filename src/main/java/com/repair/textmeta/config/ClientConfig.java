@@ -10,6 +10,7 @@ public final class ClientConfig {
     private static final ForgeConfigSpec.BooleanValue MARKUP_TOOLTIP;
     private static final ForgeConfigSpec.BooleanValue MARKUP_RENDER;
     private static final ForgeConfigSpec.BooleanValue RUBY_SPACER;
+    private static final ForgeConfigSpec.BooleanValue SIGN_INPUT;
     private static final ForgeConfigSpec.DoubleValue RUBY_SCALE;
 
     public static volatile boolean animations = true;
@@ -17,6 +18,7 @@ public final class ClientConfig {
     public static volatile boolean markupTooltip = true;
     public static volatile boolean markupRender = true;
     public static volatile boolean tooltipRubySpacer = true;
+    public static volatile boolean signInput = true;
     public static volatile float rubyScale = 0.7f;
 
     static {
@@ -34,6 +36,8 @@ public final class ClientConfig {
                 .define("render", true);
         RUBY_SPACER = b.comment("Insert a blank line above tooltip lines that contain ruby so the ruby does not overlap the previous line.")
                 .define("tooltipRubySpacer", true);
+        SIGN_INPUT = b.comment("Sign editing: judge the 90px line limit by the visible text instead of the raw markup, so markup can be typed/pasted.")
+                .define("signInput", true);
         b.pop();
         SPEC = b.build();
     }
@@ -47,5 +51,6 @@ public final class ClientConfig {
         markupTooltip = MARKUP_TOOLTIP.get();
         markupRender = MARKUP_RENDER.get();
         tooltipRubySpacer = RUBY_SPACER.get();
+        signInput = SIGN_INPUT.get();
     }
 }

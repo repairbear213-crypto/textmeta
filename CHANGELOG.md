@@ -2,6 +2,22 @@
 
 Versioning: bug fixes +0.0.1, feature additions +0.1.
 
+## 0.7.0
+- `metadata_key`: define named styles in resource packs (`assets/<ns>/textmeta_styles.json`) and use them with
+  `{{text}metadata_key=NAME}` - a short way around line-length limits (signs, anvil, chat). Explicit values override the definition.
+  Translation-key definitions (`key_styles.json`) may also reference them.
+- Glow-ink signs: fixed broken text with wave / rainbow / size (the outline lagged behind the text, rainbow replaced the
+  outline colour, size shifted the outline). Layered text now draws its outline with a shared renderer (vanilla and Modern UI).
+- Demo screen (`/textmetademo`) has tabs: Editor, Effects (every registered effect key with an animated preview;
+  effects added by other mods appear automatically) and Styles (resource-pack definitions).
+- API: `TextEffects.register(id, factory, EffectInfo)` to provide a description / parameters / sample for the Effects tab.
+
+## 0.6.1
+- Signs: markup can now be typed and pasted. The edit screen judged the width of the raw markup against the
+  90px line limit and rejected it; it now also accepts a line whose visible (parsed) text fits.
+  An unfinished `{{...` tail is ignored while typing. The 384-character server limit still applies.
+  Config: `markup.signInput`.
+
 ## 0.6.0
 - Modern UI: effects now also apply to text drawn with a background colour (map banner labels, name tags)
   and to glow-ink sign outlines, matching the range of text Modern UI itself renders.

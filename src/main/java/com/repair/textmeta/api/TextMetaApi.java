@@ -100,6 +100,12 @@ public final class TextMetaApi {
         return sb.toString();
     }
 
+    /** 定義(リソース)が変わったときに、解釈結果のキャッシュを破棄する。 */
+    public static void clearCaches() {
+        PARSE_CACHE.invalidateAll();
+        MARKUP_KEYS.clear();
+    }
+
     /** 翻訳キー → メタデータ(リソースの key_styles.json から読み込まれる)。 */
     public static void setKeyStyles(Map<String, TextMeta> map) { keyStyles = Map.copyOf(map); }
 

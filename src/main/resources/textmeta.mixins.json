@@ -8,7 +8,9 @@
   "client": [
     "FontStringRenderOutputMixin",
     "FontMarkupMixin",
-    "ClientLanguageMixin"
+    "ClientLanguageMixin",
+    "SignEditScreenMixin",
+    "FontOutlineMixin"
   ],
   "injectors": {
     "defaultRequire": 0

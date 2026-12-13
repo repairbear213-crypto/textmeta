@@ -5,6 +5,7 @@ import com.repair.textmeta.api.TextMetaCodec;
 import com.repair.textmeta.api.effect.GlyphState;
 import com.repair.textmeta.api.effect.Timeline;
 import com.repair.textmeta.client.GlyphHooks;
+import com.repair.textmeta.client.LayeredTextRenderer;
 import com.repair.textmeta.client.LayerRun;
 import com.repair.textmeta.config.ClientConfig;
 import net.minecraft.client.gui.Font;
@@ -52,6 +53,7 @@ public abstract class FontStringRenderOutputMixin {
         if (this.textmeta$busy) return;                              // 自分が呼んだ再入
         String ins = style.getInsertion();
         if (ins == null && this.textmeta$runN == 0) return;          // 高速パス
+        if (LayeredTextRenderer.isBusy()) return;                    // 共通レンダラが自前で配置して描画中(二重処理を避ける)
 
         TextMeta[] stack = ins == null ? null : TextMetaCodec.decodeStack(ins);
         if (stack == null && this.textmeta$runN == 0) return;

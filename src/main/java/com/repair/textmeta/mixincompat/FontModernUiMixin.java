@@ -9,7 +9,6 @@ import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
@@ -18,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * それ以外の文字列は何もせず(HEADで即return)、Modern UI の描画にそのまま任せる。
  * この Mixin は Modern UI が導入されている場合にのみ適用される(CompatMixinPlugin)。
  *
- * 対象: 通常描画(FormattedCharSequence / Component、背景色付きを含む) と 光るインクの縁取り描画(8x outline)。
+ * 対象: 通常描画(FormattedCharSequence / Component、背景色付きを含む)。光るインクの縁取りは FontOutlineMixin(共通)が担当。
  */
 @Mixin(Font.class)
 public abstract class FontModernUiMixin {
@@ -41,13 +40,5 @@ public abstract class FontModernUiMixin {
         if (seq == null) return;
         Integer w = ModernUiCompat.draw((Font) (Object) this, seq, x, y, color, shadow, pose, buf, mode, bg, light);
         if (w != null) cir.setReturnValue(w);
-    }
-
-    @Inject(method = "drawInBatch8xOutline(Lnet/minecraft/util/FormattedCharSequence;FFIILorg/joml/Matrix4f;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
-            at = @At("HEAD"), cancellable = true)
-    private void textmeta$drawOutline(FormattedCharSequence seq, float x, float y, int color, int outlineColor,
-                                      Matrix4f pose, MultiBufferSource buf, int light, CallbackInfo ci) {
-        if (!ModernUiCompat.shouldHandle(seq)) return;
-        if (ModernUiCompat.drawOutline((Font) (Object) this, seq, x, y, color, outlineColor, pose, buf, light)) ci.cancel();
     }
 }

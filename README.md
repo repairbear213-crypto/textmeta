@@ -72,6 +72,7 @@ TextEffects.register(new ResourceLocation("mymod", "bounce"), params -> new MyEf
 ## Compatibility & performance notes
 
 - One Mixin hook on Font's per-glyph output, plus two small ones on Component → text conversion. Ordinary glyphs return after a single field check. No replacement of vanilla rendering and no tooltip/GUI-specific hooks.
+- Modern UI: supported. When Modern UI's text engine is enabled, a separate Mixin (applied only if Modern UI is installed) hands text that carries TextMeta layers to a compatibility renderer built on `Font#drawInBatch`; all other text is left to Modern UI untouched. No compile-time dependency on Modern UI. Not supported under Modern UI: effects on glow-ink sign outlines and on text drawn with a background colour.
 - The Mixin config is `required: false`: if a Mixin cannot be applied (e.g. another mod conflicts), the game does not crash — only color/format/font remain.
 - All parsing is bounded (input length, nesting depth, work budget); decoded data is cached.
 - Known limitations: size changes do not affect layout measurement (tooltip box width, wrapping); underline/strikethrough do not follow rotation or scaling; ruby does not change line height (a blank line is added in tooltips; use the vanilla "Line Spacing" option for chat).

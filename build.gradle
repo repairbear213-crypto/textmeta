@@ -33,6 +33,7 @@ minecraft {
 mixin {
     add sourceSets.main, "textmeta.refmap.json"
     config "textmeta.mixins.json"
+    config "textmeta.compat.mixins.json"
 }
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }

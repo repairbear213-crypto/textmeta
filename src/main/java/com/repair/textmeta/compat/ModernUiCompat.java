@@ -34,12 +34,15 @@ import java.util.concurrent.ConcurrentMap;
  *    「FormattedTextWrapper か」を確認するだけで、失敗しても無効化されるだけ。
  *  - 独自レイヤを含む文字列だけを引き受け、描画そのものは公開API(Font#drawInBatch)経由で Modern UI に任せる。
  *    静的な区間は1回でまとめて描画し、変形が必要な文字だけを個別に描画する。
+ *  - 色の演出は Style ではなく drawInBatch の色引数で渡す(Style を毎フレーム変えると Modern UI のレイアウトキャッシュが肥大するため)。
  *  - 独自レイヤを含まない文字列は検出だけして即座に元の描画へ戻す(検出結果は弱参照でキャッシュ)。
  */
 public final class ModernUiCompat {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String WRAPPER_CLASS = "icyllis.modernui.mc.text.FormattedTextWrapper";
     private static final String FONT_FIELD = "modernUI_MC$textRenderer";   // Modern UI の Font Mixin が追加するフィールド
+    /** 背景だけを描かせるための極小アルファ(4/255)。0〜3 は「未指定」として不透明扱いになるため 4 が下限。 */
+    private static final int INVISIBLE_TEXT = 0x04FFFFFF;
 
     private static final ConcurrentMap<FormattedCharSequence, Boolean> WRAPPED = new MapMaker().weakKeys().makeMap();
     private static final Matrix4f SCRATCH = new Matrix4f();
@@ -73,15 +76,15 @@ public final class ModernUiCompat {
     }
 
     // ------------------------------------------------------------ 入口の判定
-    public static boolean shouldHandle(FormattedCharSequence seq, int bg) {
-        if (busy || bg != 0 || !active()) return false;
+    public static boolean shouldHandle(FormattedCharSequence seq) {
+        if (busy || !active()) return false;
         return hasLayers(seq);
     }
 
     /** Component 版: 独自レイヤを含む場合のみ描画用シーケンスを返す。そうでなければ null。 */
     @Nullable
-    public static FormattedCharSequence resolve(Component text, int bg) {
-        if (busy || bg != 0 || !active()) return null;
+    public static FormattedCharSequence resolve(Component text) {
+        if (busy || !active()) return null;
         Component c = ClientConfig.markupRender ? TextMetaApi.transform(text) : text;
         FormattedCharSequence seq = c.getVisualOrderText();
         return hasLayers(seq) ? seq : null;
@@ -115,25 +118,60 @@ public final class ModernUiCompat {
         }
     }
 
+    private static int adjust(int c) { return (c & 0xFC000000) == 0 ? (c | 0xFF000000) : c; }
+
     // ------------------------------------------------------------ 描画
     /** @return 描画後の幅(Font#drawInBatch の戻り値と同じ意味)。失敗時は null(この場合は元の描画に戻り、互換経路は無効化)。 */
     @Nullable
     public static Integer draw(Font font, FormattedCharSequence seq, float x, float y, int color, boolean shadow,
-                               Matrix4f base, MultiBufferSource buf, Font.DisplayMode mode, int light) {
-        int c = (color & 0xFC000000) == 0 ? (color | 0xFF000000) : color;
-        Renderer r = new Renderer(font, x, y, c, shadow, base, buf, mode, light);
+                               Matrix4f base, MultiBufferSource buf, Font.DisplayMode mode, int bg, int light) {
+        Renderer r = new Renderer(font, x, y, adjust(color), shadow, base, buf, mode, light, -1);
         busy = true;
         try {
+            if (bg != 0) {
+                // 背景だけを Modern UI に描かせる: 文字は極小アルファで実質不可視、背景は bg の色で描かれる
+                font.drawInBatch(seq, x, y, INVISIBLE_TEXT, false, base, buf, mode, bg, light);
+            }
             seq.accept(r);
             r.finish();
         } catch (RuntimeException e) {
-            LOGGER.warn("[textmeta] Modern UI compatibility renderer failed; disabling it", e);
-            state = -1;
+            fail(e);
             return null;
         } finally {
             busy = false;
         }
         return (int) r.x + (shadow ? 1 : 0);
+    }
+
+    /** 光るインクの縁取り(8方向にずらした縁取り色 + 中央の通常描画)。vanilla と同じ構成。 */
+    public static boolean drawOutline(Font font, FormattedCharSequence seq, float x, float y, int color, int outlineColor,
+                                      Matrix4f base, MultiBufferSource buf, int light) {
+        int oc = adjust(outlineColor), c = adjust(color);
+        busy = true;
+        try {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    if (dx == 0 && dy == 0) continue;
+                    Renderer r = new Renderer(font, x + dx, y + dy, oc, false, base, buf, Font.DisplayMode.NORMAL, light, oc & 0xFFFFFF);
+                    seq.accept(r);
+                    r.finish();
+                }
+            }
+            Renderer center = new Renderer(font, x, y, c, false, base, buf, Font.DisplayMode.POLYGON_OFFSET, light, -1);
+            seq.accept(center);
+            center.finish();
+        } catch (RuntimeException e) {
+            fail(e);
+            return false;
+        } finally {
+            busy = false;
+        }
+        return true;
+    }
+
+    private static void fail(RuntimeException e) {
+        LOGGER.warn("[textmeta] Modern UI compatibility renderer failed; disabling it", e);
+        state = -1;
     }
 
     private static final class ArraySeq implements FormattedCharSequence {
@@ -158,6 +196,7 @@ public final class ModernUiCompat {
         final MultiBufferSource buf;
         final Font.DisplayMode mode;
         final int light;
+        final int force;                 // >=0: 全文字をこの RGB に固定(縁取りパス用)
         float x;
         LayerRun[] runs;
         int runN, index;
@@ -165,9 +204,9 @@ public final class ModernUiCompat {
         List<Style> pendStyle;
 
         Renderer(Font font, float x, float y, int color, boolean shadow, Matrix4f base,
-                 MultiBufferSource buf, Font.DisplayMode mode, int light) {
+                 MultiBufferSource buf, Font.DisplayMode mode, int light, int force) {
             this.font = font; this.x = x; this.y = y; this.color = color; this.shadow = shadow;
-            this.base = base; this.buf = buf; this.mode = mode; this.light = light;
+            this.base = base; this.buf = buf; this.mode = mode; this.light = light; this.force = force;
         }
 
         @Override
@@ -195,13 +234,20 @@ public final class ModernUiCompat {
             if (runN > 0) GlyphHooks.updateRuns(runs, runN, stack, size);
 
             boolean moved = size != 1f || (st != null && st.isTransforming());
-            boolean recolor = st != null && st.color >= 0;
+            boolean recolor = st != null && st.color >= 0 && force < 0;
             if (!moved && !recolor) { plain(cp, style); return true; }   // ルビのみ等: 区間でまとめて描く
 
             flush();
             float s = size * (st == null ? 1f : st.scale);
             Style ds = style.withInsertion(null);
-            if (recolor) ds = ds.withColor(TextColor.fromRgb(st.color));
+            int colorParam = color;
+            if (force >= 0) {
+                ds = ds.withColor(TextColor.fromRgb(force));
+            } else if (recolor) {
+                // 色は Style に載せず描画引数で渡す(Style が毎フレーム変わると Modern UI のキャッシュが肥大する)
+                ds = ds.withColor((TextColor) null);
+                colorParam = (color & 0xFF000000) | (st.color & 0xFFFFFF);
+            }
             FormattedCharSequence g = FormattedCharSequence.codepoint(cp, ds);
             float adv = font.getSplitter().stringWidth(g);
             Matrix4f m = base;
@@ -210,7 +256,7 @@ public final class ModernUiCompat {
                 GlyphHooks.applyTransform(SCRATCH, st, s, x, y, adv);
                 m = SCRATCH;
             }
-            font.drawInBatch(g, x, y, color, shadow, m, buf, mode, 0, light);
+            font.drawInBatch(g, x, y, colorParam, shadow, m, buf, mode, 0, light);
             x += adv * s;
             return true;
         }
@@ -227,6 +273,7 @@ public final class ModernUiCompat {
 
         private void plain(int cp, Style style) {
             if (pendCp == null) { pendCp = new IntArrayList(); pendStyle = new ArrayList<>(); }
+            if (force >= 0) style = style.withColor(TextColor.fromRgb(force));
             pendCp.add(cp);
             pendStyle.add(style);
         }
@@ -269,7 +316,7 @@ public final class ModernUiCompat {
             flush();
             LayerRun run = runs[i];
             if (run.meta.ruby() != null) {
-                GlyphHooks.drawRubyCompat(font, run, x - run.x, y, color, shadow, base, buf, mode, light);
+                GlyphHooks.drawRubyCompat(font, run, x - run.x, y, color, shadow, base, buf, mode, light, force);
                 x += run.pad;
             }
             System.arraycopy(runs, i + 1, runs, i, runN - i - 1);

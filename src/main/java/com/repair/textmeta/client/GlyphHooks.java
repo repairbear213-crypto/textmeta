@@ -96,6 +96,11 @@ public final class GlyphHooks {
     /** 文字(x,y 左上)の中心を基準に 移動→回転→せん断→拡大 を pose に適用。基準線(下端)は維持する。 */
     public static void begin(Matrix4f pose, GlyphState st, float s, float x, float y, float adv) {
         SAVED.set(pose);
+        applyTransform(pose, st, s, x, y, adv);
+    }
+
+    /** begin の変形部分だけ(保存/復元なし)。互換描画で、複製した行列に適用するために使う。 */
+    public static void applyTransform(Matrix4f pose, GlyphState st, float s, float x, float y, float adv) {
         float dx = st == null ? 0f : st.dx, dy = st == null ? 0f : st.dy;
         float cx = x + adv * 0.5f, cy = y + 4f;
         float px = x + adv * s * 0.5f + dx, py = y + 8f - 4f * s + dy;
@@ -146,5 +151,23 @@ public final class GlyphHooks {
         RUBY.set(pose).translate(rx + off, ry + off, 0f).scale(rs, rs, 1f);
         FormattedCharSequence seq = FormattedCharSequence.forward(ruby, Style.EMPTY.withFont(run.style.getFont()));
         font.drawInBatch(seq, 0f, 0f, argb, false, RUBY, buf, mode, 0, light);
+    }
+
+    /** drawRuby の互換描画版: 色は drawInBatch の引数(ARGB)から決め、影は drawInBatch に任せる。 */
+    public static void drawRubyCompat(Font font, LayerRun run, float runW, float y, int color, boolean shadow,
+                                      Matrix4f base, MultiBufferSource buf, Font.DisplayMode mode, int light,
+                                      int forceRgb) {
+        String ruby = run.meta.ruby();
+        if (ruby == null || runW <= 0f) return;
+        float rs = rubyScale(run.meta) * run.groupScale;
+        float rw = font.getSplitter().stringWidth(ruby) * rs;
+        float rx = run.x + (runW - rw) / 2f;
+        float ry = y + 8f - 8f * run.maxSize - 8f * rs * (run.level + 1);
+        TextColor tc = run.style.getColor();
+        int argb = forceRgb >= 0 ? ((color & 0xFF000000) | forceRgb)
+                : (tc != null ? ((color & 0xFF000000) | (tc.getValue() & 0xFFFFFF)) : color);
+        RUBY.set(base).translate(rx, ry, 0f).scale(rs, rs, 1f);
+        FormattedCharSequence seq = FormattedCharSequence.forward(ruby, Style.EMPTY.withFont(run.style.getFont()));
+        font.drawInBatch(seq, 0f, 0f, argb, shadow, RUBY, buf, mode, 0, light);
     }
 }

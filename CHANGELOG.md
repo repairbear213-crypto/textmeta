@@ -2,6 +2,14 @@
 
 Versioning: bug fixes +0.0.1, feature additions +0.1.
 
+## 0.8.0
+- Fixed: `fx=wave(speed=2,amp=3)` / `fx=fade(from=none,to=red)` in `textmeta_styles.json` (and in markup) were not applied unless quoted,
+  because the comma inside the parentheses split the value. Commas inside parentheses no longer split values, so quotes are optional.
+  Unrecognised `fx` values in resource definitions are now reported in the log.
+- Fixed: ruby on glow-ink signs had a jagged outline. The outline offset now scales with the glyph/ruby scale.
+- Demo screen: fixed the format hint overlapping the input box; every label, effect name and description is now a translation key
+  (en_us / ja_jp). Effect names/descriptions use `textmeta.effect.<namespace>.<path>.name|desc`, so other mods can translate their own effects.
+
 ## 0.7.0
 - `metadata_key`: define named styles in resource packs (`assets/<ns>/textmeta_styles.json`) and use them with
   `{{text}metadata_key=NAME}` - a short way around line-length limits (signs, anvil, chat). Explicit values override the definition.

@@ -64,7 +64,7 @@ public final class LayeredTextRenderer {
     @Nullable
     public static Integer draw(Font font, FormattedCharSequence seq, float x, float y, int color, boolean shadow,
                                Matrix4f base, MultiBufferSource buf, Font.DisplayMode mode, int bg, int light) {
-        Renderer r = new Renderer(font, x, y, adjust(color), shadow, base, buf, mode, light, -1);
+        Renderer r = new Renderer(font, x, y, adjust(color), shadow, base, buf, mode, light, -1, 0f, 0f);
         busy = true;
         try {
             if (bg != 0) {
@@ -92,12 +92,12 @@ public final class LayeredTextRenderer {
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dy = -1; dy <= 1; dy++) {
                     if (dx == 0 && dy == 0) continue;
-                    Renderer r = new Renderer(font, x + dx, y + dy, oc, false, base, buf, Font.DisplayMode.NORMAL, light, oc & 0xFFFFFF);
+                    Renderer r = new Renderer(font, x, y, oc, false, base, buf, Font.DisplayMode.NORMAL, light, oc & 0xFFFFFF, dx, dy);
                     seq.accept(r);
                     r.finish();
                 }
             }
-            Renderer center = new Renderer(font, x, y, c, false, base, buf, Font.DisplayMode.POLYGON_OFFSET, light, -1);
+            Renderer center = new Renderer(font, x, y, c, false, base, buf, Font.DisplayMode.POLYGON_OFFSET, light, -1, 0f, 0f);
             seq.accept(center);
             center.finish();
         } catch (RuntimeException e) {
@@ -133,6 +133,7 @@ public final class LayeredTextRenderer {
         final Font.DisplayMode mode;
         final int light;
         final int force;                 // >=0: 全文字をこの RGB に固定(縁取りパス用)
+        final float ox, oy;              // 縁取りパスのずらし量(1px単位)。文字の拡大率に比例させて隙間を防ぐ
         float x;
         LayerRun[] runs;
         int runN, index;
@@ -140,9 +141,10 @@ public final class LayeredTextRenderer {
         List<Style> pendStyle;
 
         Renderer(Font font, float x, float y, int color, boolean shadow, Matrix4f base,
-                 MultiBufferSource buf, Font.DisplayMode mode, int light, int force) {
+                 MultiBufferSource buf, Font.DisplayMode mode, int light, int force, float ox, float oy) {
             this.font = font; this.x = x; this.y = y; this.color = color; this.shadow = shadow;
             this.base = base; this.buf = buf; this.mode = mode; this.light = light; this.force = force;
+            this.ox = ox; this.oy = oy;
         }
 
         @Override
@@ -186,13 +188,14 @@ public final class LayeredTextRenderer {
             }
             FormattedCharSequence g = FormattedCharSequence.codepoint(cp, ds);
             float adv = font.getSplitter().stringWidth(g);
+            float gx = x + ox * s, gy = y + oy * s;   // 縁取りのずらし量は文字の拡大率に比例(縮小した文字でぎざぎざにならない)
             Matrix4f m = base;
             if (moved) {
                 SCRATCH.set(base);
-                GlyphHooks.applyTransform(SCRATCH, st, s, x, y, adv);
+                GlyphHooks.applyTransform(SCRATCH, st, s, gx, gy, adv);
                 m = SCRATCH;
             }
-            font.drawInBatch(g, x, y, colorParam, shadow, m, buf, mode, 0, light);
+            font.drawInBatch(g, gx, gy, colorParam, shadow, m, buf, mode, 0, light);
             x += adv * s;
             return true;
         }
@@ -220,7 +223,7 @@ public final class LayeredTextRenderer {
             ArraySeq seq = new ArraySeq(pendCp.toIntArray(), pendStyle.toArray(new Style[0]));
             pendCp.clear();
             pendStyle.clear();
-            font.drawInBatch(seq, x, y, color, shadow, base, buf, mode, 0, light);
+            font.drawInBatch(seq, x + ox, y + oy, color, shadow, base, buf, mode, 0, light);
             x += font.getSplitter().stringWidth(seq);
         }
 
@@ -252,7 +255,7 @@ public final class LayeredTextRenderer {
             flush();
             LayerRun run = runs[i];
             if (run.meta.ruby() != null) {
-                GlyphHooks.drawRubyCompat(font, run, x - run.x, y, color, shadow, base, buf, mode, light, force);
+                GlyphHooks.drawRubyCompat(font, run, x - run.x, y, color, shadow, base, buf, mode, light, force, ox, oy);
                 x += run.pad;
             }
             System.arraycopy(runs, i + 1, runs, i, runN - i - 1);

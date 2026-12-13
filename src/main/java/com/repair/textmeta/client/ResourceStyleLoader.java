@@ -48,6 +48,7 @@ public final class ResourceStyleLoader implements ResourceManagerReloadListener 
                     String key = ns + ":" + name;
                     TextMeta m = TextMetaParser.parseMeta(body);    // 定義どうしの参照は解決しない(循環防止)
                     if (m == null) { defs.remove(key); bodies.remove(key); return; }
+                    warnIfEffectInvalid(key, body, m);
                     defs.put(key, m);
                     bodies.put(key, body);
                 });
@@ -61,6 +62,7 @@ public final class ResourceStyleLoader implements ResourceManagerReloadListener 
             readObject(r, KEY_STYLES, (key, body) -> {
                 TextMeta m = TextMetaParser.parseMeta(body, true);  // metadata_key を解決
                 if (m == null) { keyStyles.remove(key); keyBodies.remove(key); return; }
+                warnIfEffectInvalid(key, body, m);
                 keyStyles.put(key, m);
                 keyBodies.put(key, body);
             });
@@ -68,6 +70,15 @@ public final class ResourceStyleLoader implements ResourceManagerReloadListener 
         TextMetaApi.setKeyStyles(keyStyles);
         StyleRegistry.setKeyBodies(keyBodies);
         LOGGER.info("[textmeta] loaded {} named style(s) and {} translation key style(s)", defs.size(), keyStyles.size());
+    }
+
+    /** fx を書いたのに有効な演出が1つも得られなかった場合に、原因の手がかりをログに出す。 */
+    private static void warnIfEffectInvalid(String key, String body, TextMeta m) {
+        if (m.fx() == null) {
+            if (body.contains("fx")) LOGGER.warn("[textmeta] '{}': 'fx' was not recognised in \"{}\"", key, body);
+        } else if (m.timeline() == null) {
+            LOGGER.warn("[textmeta] '{}': fx \"{}\" has no valid effect (check the names and parentheses; known effect keys are listed in /textmetademo > Effects)", key, m.fx());
+        }
     }
 
     private static void readObject(Resource r, ResourceLocation file, BiConsumer<String, String> sink) {

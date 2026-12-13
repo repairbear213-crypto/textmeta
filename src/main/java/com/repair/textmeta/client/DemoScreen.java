@@ -9,6 +9,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -18,18 +19,24 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * /textmetademo
+ * /textmetademo  (表示文言はすべて翻訳キー: assets/textmeta/lang/*.json)
  *  - Editor : 任意のマークアップを入力してリアルタイムに確認
  *  - Effects: 使用できる演出キー(fx=)の一覧とプレビュー。他Modが TextEffects.register で追加した演出も自動で載る
+ *             名前/説明は  textmeta.effect.<名前空間>.<パス>.name / .desc  (パス中の / は . に置換) で翻訳できる
  *  - Styles : リソースパックで定義された metadata_key / 翻訳キー定義の一覧とプレビュー
+ *
+ * 注意: 翻訳の値には「{{」を書かない(Component として描画するとマークアップとして解釈されるため)。
+ *       書式の例(中括弧を含む文字列)は、翻訳せずに String として描画する。
  */
 public final class DemoScreen extends Screen {
     private enum Tab { EDITOR, EFFECTS, STYLES }
 
-    private record Entry(String title, String line2, String line3, Component preview, boolean header) {
+    /** name は title の右に色付きで描く(空なら省略)。header は見出し。 */
+    private record Entry(String title, String name, String line2, String line3, Component preview, boolean header) {
         int height() { return header ? 18 : 38; }
     }
 
+    private static final String SYNTAX = "{{text}key=value,...}";
     private static final String COMBO = "{{{{{{ダイア}fx=wave}{{モンド}fx=\"spin(turns=2) tilt(dir=right,deg=25)\",cooldown=1~2}}color=aqua}{{の}size=0.5}{{剣}fx=\"rainbow+wave\"}}ruby=最も使い慣れた剣}";
     private static final String SEQ = "{{あいうえお}fx=\"fade(from=none,to=blue,time=1) bob(time=1,speed=2,amp=2) spin(turns=2) tilt(dir=right,deg=25) fade(from=blue,to=none,time=1)\",cooldown=2~4,stagger=0.08}";
 
@@ -37,10 +44,10 @@ public final class DemoScreen extends Screen {
             {"Combo", COMBO},
             {"Ruby", "これは{{漢字}ruby=かんじ,color=gold}と{{ルビ}ruby=\"Ru,by\",size=1.5,color=#55FFFF}です"},
             {"LongRuby", "前{{東京}ruby=とうきょうスカイツリー,ruby_size=0.8,color=aqua}後ろ"},
-            {"Wave", "{{Wavy text!}fx=wave,speed=1.5,amp=2,color=red,italic}"},
+            {"Wave", "{{Wavy text!}fx=wave(speed=1.5,amp=2),color=red,italic}"},
             {"Rainbow", "{{Pastel rainbow text}fx=rainbow,bold}"},
-            {"Spin", "{{SPIN}fx=\"spin(turns=2,speed=1)\",cooldown=2~4,stagger=0.1}"},
-            {"Tilt", "{{TILT TEXT}fx=\"tilt(dir=right,deg=30,in=0.4,back=fast)\",cooldown=1}"},
+            {"Spin", "{{SPIN}fx=spin(turns=2,speed=1),cooldown=2~4,stagger=0.1}"},
+            {"Tilt", "{{TILT TEXT}fx=tilt(dir=right,deg=30,in=0.4,back=fast),cooldown=1}"},
             {"Sequence", SEQ},
     };
 
@@ -52,12 +59,13 @@ public final class DemoScreen extends Screen {
     private Component preview = Component.empty();
     private final List<Component> samples = new ArrayList<>();
     private final List<Entry> entries = new ArrayList<>();
+    private int editorBottom;
     private float scroll;
 
     public DemoScreen() { this(lastTab); }
 
     private DemoScreen(Tab tab) {
-        super(Component.literal("TextMeta Demo"));
+        super(Component.translatable("textmeta.demo.title"));
         this.tab = tab;
         lastTab = tab;
     }
@@ -67,12 +75,17 @@ public final class DemoScreen extends Screen {
     protected void init() {
         int x = 20;
         for (Tab t : Tab.values()) {
-            String label = switch (t) { case EDITOR -> "Editor"; case EFFECTS -> "Effects"; case STYLES -> "Styles"; };
-            Button b = Button.builder(Component.literal(label), btn -> minecraft.setScreen(new DemoScreen(t)))
-                    .bounds(x, 6, 80, 20).build();
+            String key = switch (t) {
+                case EDITOR -> "textmeta.demo.tab.editor";
+                case EFFECTS -> "textmeta.demo.tab.effects";
+                case STYLES -> "textmeta.demo.tab.styles";
+            };
+            int w = Math.max(70, font.width(I18n.get(key)) + 16);
+            Button b = Button.builder(Component.translatable(key), btn -> minecraft.setScreen(new DemoScreen(t)))
+                    .bounds(x, 6, w, 20).build();
             b.active = t != tab;
             addRenderableWidget(b);
-            x += 84;
+            x += w + 4;
         }
         switch (tab) {
             case EDITOR -> initEditor();
@@ -82,14 +95,15 @@ public final class DemoScreen extends Screen {
     }
 
     private void initEditor() {
-        input = new EditBox(font, 20, 36, width - 40, 20, Component.literal("markup"));
+        // 上から: タブ(6〜26) / 書式の案内(32〜41) / 入力欄(46〜66) / プリセット(72〜) / プレビュー
+        input = new EditBox(font, 20, 46, width - 40, 20, Component.literal("markup"));
         input.setMaxLength(1000);
         input.setValue(lastText);
         input.setResponder(this::update);
         addRenderableWidget(input);
         setInitialFocus(input);
 
-        int x = 20, y = 62;
+        int x = 20, y = 72;
         for (String[] p : PRESETS) {
             int w = font.width(p[0]) + 12;
             if (x + w > width - 20) { x = 20; y += 22; }
@@ -97,9 +111,11 @@ public final class DemoScreen extends Screen {
                     .bounds(x, y, w, 20).build());
             x += w + 4;
         }
-        int w = font.width("Restart") + 12;
+        String restart = I18n.get("textmeta.demo.restart");
+        int w = font.width(restart) + 12;
         if (x + w > width - 20) { x = 20; y += 22; }
-        addRenderableWidget(Button.builder(Component.literal("Restart"), b -> restart()).bounds(x, y, w, 20).build());
+        addRenderableWidget(Button.builder(Component.literal(restart), b -> restart()).bounds(x, y, w, 20).build());
+        editorBottom = y + 20 + 14;
         update(input.getValue());
     }
 
@@ -115,46 +131,56 @@ public final class DemoScreen extends Screen {
         update(input.getValue());
     }
 
+    private static String langKey(ResourceLocation id, String suffix) {
+        return "textmeta.effect." + id.getNamespace() + "." + id.getPath().replace('/', '.') + "." + suffix;
+    }
+
     private void buildEffects() {
         entries.clear();
         boolean otherHeader = false;
-        entries.add(new Entry("Built-in effects (textmeta)", "", "", null, true));
+        entries.add(new Entry(I18n.get("textmeta.demo.effects.builtin"), "", "", "", null, true));
         for (ResourceLocation id : TextEffects.ids()) {
             boolean builtin = id.getNamespace().equals("textmeta");
             if (!builtin && !otherHeader) {
                 otherHeader = true;
-                entries.add(new Entry("Effects added by other mods", "", "", null, true));
+                entries.add(new Entry(I18n.get("textmeta.demo.effects.others"), "", "", "", null, true));
             }
             EffectInfo info = TextEffects.info(id);
             String key = builtin ? id.getPath() : id.toString();
             String sample = info != null && info.sample() != null ? info.sample() : key;
-            String summary = info != null ? info.summary() : "(no description / 説明なし)";
+
+            String nameKey = langKey(id, "name"), descKey = langKey(id, "desc");
+            String name = I18n.exists(nameKey) ? I18n.get(nameKey) : "";
+            String desc = I18n.exists(descKey) ? I18n.get(descKey)
+                    : info != null ? info.summary() : I18n.get("textmeta.demo.effects.nodesc");
             String params = info != null ? info.params() : "";
+
             Component pv = TextMetaApi.parse("{{Sample あいう}fx=\"" + sample + "\",cooldown=1~2}");
-            entries.add(new Entry("fx=" + key, summary, params, pv, false));
+            entries.add(new Entry("fx=" + key, name, desc, params, pv, false));
         }
     }
 
     private void buildStyles() {
         entries.clear();
-        entries.add(new Entry("Named styles: {{text}metadata_key=NAME}  (assets/<namespace>/textmeta_styles.json)", "", "", null, true));
+        entries.add(new Entry(I18n.get("textmeta.demo.styles.named"), "", "", "", null, true));
         Map<String, String> bodies = StyleRegistry.bodies();
         if (bodies.isEmpty()) {
-            entries.add(new Entry("(none loaded / 未定義)", "Add to a resource pack: assets/textmeta/textmeta_styles.json",
-                    "{ \"intro\": \"fx=wave,color=gold\" }  ->  {{text}metadata_key=intro}", null, false));
+            entries.add(new Entry(I18n.get("textmeta.demo.styles.none"), "", I18n.get("textmeta.demo.styles.none.named"),
+                    "{ \"intro\": \"fx=wave(speed=2,amp=2),color=gold\" }  ->  " + "{{text}metadata_key=intro}", null, false));
         }
         for (Map.Entry<String, String> e : bodies.entrySet()) {
             String key = e.getKey().startsWith("textmeta:") ? e.getKey().substring(9) : e.getKey();
             Component pv = TextMetaApi.parse("{{Sample あいう}metadata_key=" + e.getKey() + "}");
-            entries.add(new Entry("metadata_key=" + key, e.getValue(), "", pv, false));
+            entries.add(new Entry("metadata_key=" + key, "", e.getValue(), "", pv, false));
         }
-        entries.add(new Entry("Translation key styles  (assets/textmeta/key_styles.json)", "", "", null, true));
+        entries.add(new Entry(I18n.get("textmeta.demo.styles.keys"), "", "", "", null, true));
         Map<String, String> keyBodies = StyleRegistry.keyBodies();
         if (keyBodies.isEmpty()) {
-            entries.add(new Entry("(none loaded / 未定義)", "{ \"attribute.name.generic.attack_damage\": \"fx=wave,color=gold\" }", "", null, false));
+            entries.add(new Entry(I18n.get("textmeta.demo.styles.none"), "", I18n.get("textmeta.demo.styles.none.keys"),
+                    "{ \"attribute.name.generic.attack_damage\": \"fx=wave,color=gold\" }", null, false));
         }
         for (Map.Entry<String, String> e : keyBodies.entrySet()) {
-            entries.add(new Entry(e.getKey(), e.getValue(), "", Component.translatable(e.getKey()), false));
+            entries.add(new Entry(e.getKey(), "", e.getValue(), "", Component.translatable(e.getKey()), false));
         }
     }
 
@@ -167,18 +193,21 @@ public final class DemoScreen extends Screen {
     }
 
     private void renderEditor(GuiGraphics g) {
-        g.drawString(font, "{{text}key=value,...}   fx=\"fade(to=blue) bob(time=1)+rainbow\"   cooldown=10~20   metadata_key=NAME", 20, 28, 0x888888);
+        // 書式の例は翻訳せず String のまま描く(「{{」を含むため)。案内文は翻訳して、その右に続ける。
+        g.drawString(font, SYNTAX, 20, 32, 0xFFD27F);
+        int hx = 20 + font.width(SYNTAX) + 8;
+        g.drawString(font, font.plainSubstrByWidth(I18n.get("textmeta.demo.editor.hint"), Math.max(0, width - 20 - hx)), hx, 32, 0x999999);
 
-        int top = 120;
+        int top = editorBottom;
         g.pose().pushPose();
         g.pose().translate(20f, top, 0f);
         g.pose().scale(2f, 2f, 1f);
         g.drawString(font, preview, 0, 0, 0xFFFFFF);
         g.pose().popPose();
 
-        g.drawString(font, preview, 20, top + 44, 0xFFFFFF);
+        g.drawString(font, preview, 20, top + 34, 0xFFFFFF);
 
-        int y = top + 74;
+        int y = top + 62;
         for (Component c : samples) {
             if (y > height - 14) break;
             g.drawString(font, c, 20, y, 0xFFFFFF);
@@ -198,10 +227,8 @@ public final class DemoScreen extends Screen {
     private float maxScroll() { return Math.max(0f, totalHeight() - (listBottom() - listTop())); }
 
     private void renderList(GuiGraphics g) {
-        String desc = tab == Tab.EFFECTS
-                ? "Keys usable as fx=... (join with space = sequence, + = parallel). Mods can add more via TextEffects.register()."
-                : "Definitions loaded from resource packs (reload with F3+T).";
-        g.drawString(font, font.plainSubstrByWidth(desc, width - 40), 20, 30, 0x888888);
+        String desc = I18n.get(tab == Tab.EFFECTS ? "textmeta.demo.effects.guide" : "textmeta.demo.styles.guide");
+        g.drawString(font, font.plainSubstrByWidth(desc, width - 40), 20, 30, 0x999999);
 
         int top = listTop(), bottom = listBottom();
         int leftWidth = Math.max(200, (int) (width * 0.55f));
@@ -215,7 +242,12 @@ public final class DemoScreen extends Screen {
                 if (e.header()) {
                     g.drawString(font, font.plainSubstrByWidth(e.title(), width - 40), 20, iy + 5, 0xFFD27F);
                 } else {
-                    g.drawString(font, font.plainSubstrByWidth(e.title(), leftWidth), 20, iy + 2, 0xFFFFFF);
+                    String title = font.plainSubstrByWidth(e.title(), leftWidth);
+                    g.drawString(font, title, 20, iy + 2, 0xFFFFFF);
+                    if (!e.name().isEmpty()) {
+                        int nx = 20 + font.width(title) + 8;
+                        g.drawString(font, font.plainSubstrByWidth(e.name(), Math.max(0, leftWidth + 20 - nx)), nx, iy + 2, 0x55FFFF);
+                    }
                     g.drawString(font, font.plainSubstrByWidth(e.line2(), leftWidth), 20, iy + 13, 0xAAAAAA);
                     g.drawString(font, font.plainSubstrByWidth(e.line3(), leftWidth), 20, iy + 24, 0x777777);
                     if (e.preview() != null) g.drawString(font, e.preview(), leftWidth + 30, iy + 14, 0xFFFFFF);

@@ -161,8 +161,15 @@ public final class TextMetaParser {
                     }
                     value = v.toString();
                 } else {
-                    int vs = i;
-                    while (i < limit) { char v = src.charAt(i); if (v == ',' || v == '}') break; i++; }
+                    int vs = i, paren = 0;
+                    // 括弧の中のカンマは区切りにしない: fx=fade(from=none,to=red,time=1) をクォートなしで書ける
+                    while (i < limit) {
+                        char v = src.charAt(i);
+                        if (v == '(') paren++;
+                        else if (v == ')') { if (paren > 0) paren--; }
+                        else if (v == '}' || (v == ',' && paren == 0)) break;
+                        i++;
+                    }
                     if (i >= limit) return null;
                     value = src.substring(vs, i).trim();
                 }

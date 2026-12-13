@@ -156,7 +156,7 @@ public final class GlyphHooks {
     /** drawRuby の互換描画版: 色は drawInBatch の引数(ARGB)から決め、影は drawInBatch に任せる。 */
     public static void drawRubyCompat(Font font, LayerRun run, float runW, float y, int color, boolean shadow,
                                       Matrix4f base, MultiBufferSource buf, Font.DisplayMode mode, int light,
-                                      int forceRgb) {
+                                      int forceRgb, float ox, float oy) {
         String ruby = run.meta.ruby();
         if (ruby == null || runW <= 0f) return;
         float rs = rubyScale(run.meta) * run.groupScale;
@@ -166,7 +166,8 @@ public final class GlyphHooks {
         TextColor tc = run.style.getColor();
         int argb = forceRgb >= 0 ? ((color & 0xFF000000) | forceRgb)
                 : (tc != null ? ((color & 0xFF000000) | (tc.getValue() & 0xFFFFFF)) : color);
-        RUBY.set(base).translate(rx, ry, 0f).scale(rs, rs, 1f);
+        // 縁取りのずらし量もルビの拡大率に合わせる(1px固定だと、縮小したルビの線より大きくて隙間ができる)
+        RUBY.set(base).translate(rx + ox * rs, ry + oy * rs, 0f).scale(rs, rs, 1f);
         FormattedCharSequence seq = FormattedCharSequence.forward(ruby, Style.EMPTY.withFont(run.style.getFont()));
         font.drawInBatch(seq, 0f, 0f, argb, shadow, RUBY, buf, mode, 0, light);
     }

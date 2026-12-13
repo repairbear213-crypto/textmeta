@@ -13,7 +13,7 @@ Minecraft Forge 1.20.1 向けの、文字単位メタデータ(色・サイズ�
 {{target text}key=value,key=value,flag}
 ```
 
-Quote values that contain `,` `}` or spaces: `ruby="a,b"`. `\` escapes the next character. Invalid markup is shown as plain text.
+Quote values that contain `,` `}` or spaces: `ruby="a,b"`. Commas inside parentheses do not split a value, so `fx=fade(from=none,to=red,time=1) wave(time=3)` needs no quotes. `\` escapes the next character. Invalid markup is shown as plain text.
 
 | Key | Example | Notes |
 |---|---|---|
@@ -63,6 +63,10 @@ Long specifications can be defined once in a resource pack and referenced by a s
 
 Values written next to `metadata_key` win over the definition. Definitions cannot reference other definitions. Colour/format/font from a definition are applied when the text is parsed on the client (chat, tooltips, signs, hotbar...); if the text was parsed on the server (`/textmeta say`), only effects, size and ruby are resolved on the client.
 `/textmetademo` → **Styles** tab lists what is loaded.
+
+### Translating effect names / 演出の名前と説明の翻訳
+
+The demo screen's **Effects** tab shows `textmeta.effect.<namespace>.<path>.name` and `.desc` (use `.` for `/` in the path), e.g. `textmeta.effect.mymod.bounce.name`. Add them to your mod's lang files; without them the `EffectInfo` summary is shown. Do not write `{{` in lang values.
 
 ### Translation keys / 翻訳キー
 

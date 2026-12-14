@@ -153,10 +153,14 @@ public final class GlyphHooks {
         font.drawInBatch(seq, 0f, 0f, argb, false, RUBY, buf, mode, 0, light);
     }
 
-    /** drawRuby の互換描画版: 色は drawInBatch の引数(ARGB)から決め、影は drawInBatch に任せる。 */
+    /**
+     * drawRuby の互換描画版: 色は drawInBatch の引数(ARGB)から決め、影は drawInBatch に任せる。
+     * outline=true の場合は Font#drawInBatch8xOutline に渡す(縁取りの方式・太さ・省略条件は vanilla / Modern UI にそのまま従う。
+     * 縁取りのずらし量は行列の拡大率に連動するので、縮小したルビでも隙間ができない)。
+     */
     public static void drawRubyCompat(Font font, LayerRun run, float runW, float y, int color, boolean shadow,
                                       Matrix4f base, MultiBufferSource buf, Font.DisplayMode mode, int light,
-                                      int forceRgb, float ox, float oy) {
+                                      boolean outline, int outlineColor) {
         String ruby = run.meta.ruby();
         if (ruby == null || runW <= 0f) return;
         float rs = rubyScale(run.meta) * run.groupScale;
@@ -164,11 +168,10 @@ public final class GlyphHooks {
         float rx = run.x + (runW - rw) / 2f;
         float ry = y + 8f - 8f * run.maxSize - 8f * rs * (run.level + 1);
         TextColor tc = run.style.getColor();
-        int argb = forceRgb >= 0 ? ((color & 0xFF000000) | forceRgb)
-                : (tc != null ? ((color & 0xFF000000) | (tc.getValue() & 0xFFFFFF)) : color);
-        // 縁取りのずらし量もルビの拡大率に合わせる(1px固定だと、縮小したルビの線より大きくて隙間ができる)
-        RUBY.set(base).translate(rx + ox * rs, ry + oy * rs, 0f).scale(rs, rs, 1f);
+        int argb = tc != null ? ((color & 0xFF000000) | (tc.getValue() & 0xFFFFFF)) : color;
+        RUBY.set(base).translate(rx, ry, 0f).scale(rs, rs, 1f);
         FormattedCharSequence seq = FormattedCharSequence.forward(ruby, Style.EMPTY.withFont(run.style.getFont()));
-        font.drawInBatch(seq, 0f, 0f, argb, shadow, RUBY, buf, mode, 0, light);
+        if (outline) font.drawInBatch8xOutline(seq, 0f, 0f, argb, outlineColor, RUBY, buf, light);
+        else font.drawInBatch(seq, 0f, 0f, argb, shadow, RUBY, buf, mode, 0, light);
     }
 }

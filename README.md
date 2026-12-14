@@ -2,12 +2,11 @@
 
 Per-character text metadata library for Minecraft Forge 1.20.1 — color, size, font, ruby (furigana) and scheduled animation effects, usable anywhere Minecraft renders a text Component (chat, signs, tooltips, hotbar item name, boss bar, title, action bar, ...).
 
-Minecraft Forge 1.20.1 向けの、文字単位メタデータ(色・サイズ・フォント・ルビ・スケジュール演出)ライブラリMod。チャット、看板、ツールチップ、ホットバーのアイテム名、ボスバー、タイトル、アクションバーなど、Component を描画するあらゆる場所で使えます。
 
 - Mod ID: `textmeta` / License: MIT / Author: repairbear
 - Works client-only or server-only (the server side only adds `/textmeta` commands). No other mod required.
 
-## Syntax / 記法
+## Syntax
 
 ```
 {{target text}key=value,key=value,flag}
@@ -25,7 +24,7 @@ Quote values that contain `,` `}` or spaces: `ruby="a,b"`. Commas inside parenth
 | fx | `fx=wave` / `fx="step step+step"` | see below |
 | cooldown, stagger, delay, repeat | `cooldown=10~20` | cycle control |
 
-### Nesting / 入れ子
+### Nesting
 
 ```
 {{{{{{ダイア}fx=wave}{{モンド}fx="spin(turns=2) tilt(dir=right,deg=25)"}}color=aqua}{{の}size=0.5}{{剣}fx="rainbow+wave"}}ruby=最も使い慣れた剣}
@@ -33,7 +32,7 @@ Quote values that contain `,` `}` or spaces: `ruby="a,b"`. Commas inside parenth
 
 Colors/format/font: inner wins · size: multiplied · effects: each layer plays independently · ruby: whole group.
 
-### Effects / 演出
+### Effects
 
 Sequence with spaces (or `>`), parallel with `+`: `fx="fade(from=none,to=blue,time=1) bob(time=1) spin(turns=2)"`
 
@@ -46,7 +45,7 @@ Sequence with spaces (or `>`), parallel with `+`: `fx="fade(from=none,to=blue,ti
 | fade | from, to (color / none), time |
 | rainbow | speed, sat (default 0.35), bri, spread |
 
-### Named styles / 名前付きスタイル (`metadata_key`)
+### Named styles (`metadata_key`)
 
 Long specifications can be defined once in a resource pack and referenced by a short key, which helps where the input length is limited (signs, anvil, chat).
 
@@ -64,11 +63,11 @@ Long specifications can be defined once in a resource pack and referenced by a s
 Values written next to `metadata_key` win over the definition. Definitions cannot reference other definitions. Colour/format/font from a definition are applied when the text is parsed on the client (chat, tooltips, signs, hotbar...); if the text was parsed on the server (`/textmeta say`), only effects, size and ruby are resolved on the client.
 `/textmetademo` → **Styles** tab lists what is loaded.
 
-### Translating effect names / 演出の名前と説明の翻訳
+### Translating effect names
 
 The demo screen's **Effects** tab shows `textmeta.effect.<namespace>.<path>.name` and `.desc` (use `.` for `/` in the path), e.g. `textmeta.effect.mymod.bounce.name`. Add them to your mod's lang files; without them the `EffectInfo` summary is shown. Do not write `{{` in lang values.
 
-### Translation keys / 翻訳キー
+### Translation keys
 
 `assets/textmeta/key_styles.json` in any resource pack (reload with F3+T):
 
@@ -95,7 +94,7 @@ TextEffects.register(new ResourceLocation("mymod", "bounce"), params -> new MyEf
 ## Compatibility & performance notes
 
 - One Mixin hook on Font's per-glyph output, plus two small ones on Component → text conversion. Ordinary glyphs return after a single field check. No replacement of vanilla rendering and no tooltip/GUI-specific hooks.
-- Modern UI: supported. When Modern UI's text engine is enabled, a separate Mixin (applied only if Modern UI is installed) hands text that carries TextMeta layers to a compatibility renderer built on `Font#drawInBatch`; all other text is left to Modern UI untouched. No compile-time dependency on Modern UI. Text with a background colour and glow-ink sign outlines are handled too. Known difference: kerning between an animated glyph and its neighbours is not applied.
+- Modern UI: supported. When Modern UI's text engine is enabled, a separate Mixin (applied only if Modern UI is installed) hands text that carries TextMeta layers to a compatibility renderer built on `Font#drawInBatch`; all other text is left to Modern UI untouched. No compile-time dependency on Modern UI. Text with a background colour and glow-ink sign outlines are handled too (outlines are drawn through `Font#drawInBatch8xOutline` per piece, so they follow Modern UI's own outline rules). Known difference: kerning between an animated glyph and its neighbours is not applied.
 - The Mixin config is `required: false`: if a Mixin cannot be applied (e.g. another mod conflicts), the game does not crash — only color/format/font remain.
 - All parsing is bounded (input length, nesting depth, work budget); decoded data is cached.
 - Known limitations: size changes do not affect layout measurement (tooltip box width, wrapping); underline/strikethrough do not follow rotation or scaling; ruby does not change line height (a blank line is added in tooltips; use the vanilla "Line Spacing" option for chat).

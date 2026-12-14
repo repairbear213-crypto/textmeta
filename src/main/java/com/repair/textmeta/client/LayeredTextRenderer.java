@@ -21,13 +21,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 「文字ストリームを自前で配置し、描画は Font#drawInBatch(公開API)に任せる」共通レンダラ。クライアント専用・描画スレッド専用。
+ * 「文字ストリームを自前で配置し、描画は Font の公開API(drawInBatch / drawInBatch8xOutline)に任せる」共通レンダラ。
+ * クライアント専用・描画スレッド専用。
  *  - Modern UI(Font の描画を置き換えている場合)の通常描画
  *  - 光るインクの看板の縁取り(vanilla / Modern UI 共通)
  * vanilla の通常描画は、1文字描画へのフック(FontStringRenderOutputMixin)が担当し、ここは通らない。
  *
- * 縁取りは vanilla が「同じ描画器を8回使い回し、各文字の位置を外から指定する」方式のため、1文字描画フックでは
- * 文字番号(演出の位相)や拡大後の送り幅が狂う。そこで毎パスごとに新しい状態で、独自に配置して描く。
+ * 縁取りについて: 縁取りの方式(ずらし量・黒い文字の扱い・省略条件など)は vanilla と Modern UI で異なる。
+ * 自前で再現せず、配置した断片(静的な区間・動く文字・ルビ)ごとに Font#drawInBatch8xOutline を呼ぶ。
+ * これにより、断片の縁取りは常にその環境の本来の描画と一致し、拡大・縮小した断片の縁取りは行列の拡大率に連動する。
  */
 public final class LayeredTextRenderer {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -64,7 +66,7 @@ public final class LayeredTextRenderer {
     @Nullable
     public static Integer draw(Font font, FormattedCharSequence seq, float x, float y, int color, boolean shadow,
                                Matrix4f base, MultiBufferSource buf, Font.DisplayMode mode, int bg, int light) {
-        Renderer r = new Renderer(font, x, y, adjust(color), shadow, base, buf, mode, light, -1, 0f, 0f);
+        Renderer r = new Renderer(font, x, y, adjust(color), shadow, base, buf, mode, light, false, 0);
         busy = true;
         try {
             if (bg != 0) {
@@ -82,24 +84,15 @@ public final class LayeredTextRenderer {
         return (int) r.x + (shadow ? 1 : 0);
     }
 
-    /** 光るインクの縁取り(8方向にずらした縁取り色 + 中央の通常描画)。vanilla と同じ構成で、パスごとに新しい状態を使う。 */
+    /** 光るインクの縁取り描画。配置は自前、各断片の縁取りは Font#drawInBatch8xOutline(= その環境の本来の縁取り)。 */
     public static boolean drawOutline(Font font, FormattedCharSequence seq, float x, float y, int color, int outlineColor,
                                       Matrix4f base, MultiBufferSource buf, int light) {
         if (outlineFailed) return false;
-        int oc = adjust(outlineColor), c = adjust(color);
+        Renderer r = new Renderer(font, x, y, adjust(color), false, base, buf, Font.DisplayMode.POLYGON_OFFSET, light, true, outlineColor);
         busy = true;
         try {
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dy = -1; dy <= 1; dy++) {
-                    if (dx == 0 && dy == 0) continue;
-                    Renderer r = new Renderer(font, x, y, oc, false, base, buf, Font.DisplayMode.NORMAL, light, oc & 0xFFFFFF, dx, dy);
-                    seq.accept(r);
-                    r.finish();
-                }
-            }
-            Renderer center = new Renderer(font, x, y, c, false, base, buf, Font.DisplayMode.POLYGON_OFFSET, light, -1, 0f, 0f);
-            seq.accept(center);
-            center.finish();
+            seq.accept(r);
+            r.finish();
         } catch (RuntimeException e) {
             LOGGER.warn("[textmeta] outline renderer failed; falling back to the default outline", e);
             outlineFailed = true;
@@ -132,8 +125,8 @@ public final class LayeredTextRenderer {
         final MultiBufferSource buf;
         final Font.DisplayMode mode;
         final int light;
-        final int force;                 // >=0: 全文字をこの RGB に固定(縁取りパス用)
-        final float ox, oy;              // 縁取りパスのずらし量(1px単位)。文字の拡大率に比例させて隙間を防ぐ
+        final boolean outline;           // true: 各断片を Font#drawInBatch8xOutline で描く
+        final int outlineColor;
         float x;
         LayerRun[] runs;
         int runN, index;
@@ -141,10 +134,16 @@ public final class LayeredTextRenderer {
         List<Style> pendStyle;
 
         Renderer(Font font, float x, float y, int color, boolean shadow, Matrix4f base,
-                 MultiBufferSource buf, Font.DisplayMode mode, int light, int force, float ox, float oy) {
+                 MultiBufferSource buf, Font.DisplayMode mode, int light, boolean outline, int outlineColor) {
             this.font = font; this.x = x; this.y = y; this.color = color; this.shadow = shadow;
-            this.base = base; this.buf = buf; this.mode = mode; this.light = light; this.force = force;
-            this.ox = ox; this.oy = oy;
+            this.base = base; this.buf = buf; this.mode = mode; this.light = light;
+            this.outline = outline; this.outlineColor = outlineColor;
+        }
+
+        /** 断片を1つ描く。縁取りモードでは縁取りの描画に任せる。 */
+        private void drawPiece(FormattedCharSequence seq, float px, float py, int col, Matrix4f m) {
+            if (outline) font.drawInBatch8xOutline(seq, px, py, col, outlineColor, m, buf, light);
+            else font.drawInBatch(seq, px, py, col, shadow, m, buf, mode, 0, light);
         }
 
         @Override
@@ -172,30 +171,27 @@ public final class LayeredTextRenderer {
             if (runN > 0) GlyphHooks.updateRuns(runs, runN, stack, size);
 
             boolean moved = size != 1f || (st != null && st.isTransforming());
-            boolean recolor = st != null && st.color >= 0 && force < 0;
+            boolean recolor = st != null && st.color >= 0;
             if (!moved && !recolor) { plain(cp, style); return true; }   // ルビのみ等: 区間でまとめて描く
 
             flush();
             float s = size * (st == null ? 1f : st.scale);
             Style ds = style.withInsertion(null);
             int colorParam = color;
-            if (force >= 0) {
-                ds = ds.withColor(TextColor.fromRgb(force));
-            } else if (recolor) {
+            if (recolor) {
                 // 色は Style に載せず描画引数で渡す(Style が毎フレーム変わると Modern UI のキャッシュが肥大する)
                 ds = ds.withColor((TextColor) null);
                 colorParam = (color & 0xFF000000) | (st.color & 0xFFFFFF);
             }
             FormattedCharSequence g = FormattedCharSequence.codepoint(cp, ds);
             float adv = font.getSplitter().stringWidth(g);
-            float gx = x + ox * s, gy = y + oy * s;   // 縁取りのずらし量は文字の拡大率に比例(縮小した文字でぎざぎざにならない)
             Matrix4f m = base;
             if (moved) {
                 SCRATCH.set(base);
-                GlyphHooks.applyTransform(SCRATCH, st, s, gx, gy, adv);
+                GlyphHooks.applyTransform(SCRATCH, st, s, x, y, adv);
                 m = SCRATCH;
             }
-            font.drawInBatch(g, gx, gy, colorParam, shadow, m, buf, mode, 0, light);
+            drawPiece(g, x, y, colorParam, m);
             x += adv * s;
             return true;
         }
@@ -212,7 +208,6 @@ public final class LayeredTextRenderer {
 
         private void plain(int cp, Style style) {
             if (pendCp == null) { pendCp = new IntArrayList(); pendStyle = new ArrayList<>(); }
-            if (force >= 0) style = style.withColor(TextColor.fromRgb(force));
             pendCp.add(cp);
             pendStyle.add(style);
         }
@@ -223,7 +218,7 @@ public final class LayeredTextRenderer {
             ArraySeq seq = new ArraySeq(pendCp.toIntArray(), pendStyle.toArray(new Style[0]));
             pendCp.clear();
             pendStyle.clear();
-            font.drawInBatch(seq, x + ox, y + oy, color, shadow, base, buf, mode, 0, light);
+            drawPiece(seq, x, y, color, base);
             x += font.getSplitter().stringWidth(seq);
         }
 
@@ -255,7 +250,7 @@ public final class LayeredTextRenderer {
             flush();
             LayerRun run = runs[i];
             if (run.meta.ruby() != null) {
-                GlyphHooks.drawRubyCompat(font, run, x - run.x, y, color, shadow, base, buf, mode, light, force, ox, oy);
+                GlyphHooks.drawRubyCompat(font, run, x - run.x, y, color, shadow, base, buf, mode, light, outline, outlineColor);
                 x += run.pad;
             }
             System.arraycopy(runs, i + 1, runs, i, runN - i - 1);

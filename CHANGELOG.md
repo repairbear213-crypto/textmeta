@@ -2,6 +2,12 @@
 
 Versioning: bug fixes +0.0.1, feature additions +0.1.
 
+## 0.8.1
+- Glow-ink signs with Modern UI: layered text (ruby / effects / size) is now outlined by handing each laid-out piece to
+  `Font#drawInBatch8xOutline`, so the outline follows the active text engine's own rules (Modern UI's outline offset setting,
+  black glow text drawn in the outline colour without an outline, in-world conditions) instead of an imitation. Scaled pieces
+  (ruby, size) get a proportionally scaled outline. This replaces the 0.8.0 outline-offset workaround.
+
 ## 0.8.0
 - Fixed: `fx=wave(speed=2,amp=3)` / `fx=fade(from=none,to=red)` in `textmeta_styles.json` (and in markup) were not applied unless quoted,
   because the comma inside the parentheses split the value. Commas inside parentheses no longer split values, so quotes are optional.

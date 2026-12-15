@@ -1,10 +1,9 @@
 # TextMeta
 
-Per-character text metadata library for Minecraft Forge 1.20.1 — color, size, font, ruby (furigana) and scheduled animation effects, usable anywhere Minecraft renders a text Component (chat, signs, tooltips, hotbar item name, boss bar, title, action bar, ...).
+A mod for Minecraft Forge 1.20.1 that lets you style text character by character: color, size, font, ruby (furigana) and animated effects. It works anywhere Minecraft shows text, such as chat, signs, tooltips, item names, boss bars, titles and the action bar.
 
-
-- Mod ID: `textmeta` / License: MIT / Author: repairbear
-- Works client-only or server-only (the server side only adds `/textmeta` commands). No other mod required.
+- mod ID: `textmeta` / License: MIT / Author: repairbear
+- Works on client_side only or server_side only. The server_side only adds the `/textmeta` commands. No other mod is required.
 
 ## Syntax
 
@@ -12,42 +11,42 @@ Per-character text metadata library for Minecraft Forge 1.20.1 — color, size, 
 {{target text}key=value,key=value,flag}
 ```
 
-Quote values that contain `,` `}` or spaces: `ruby="a,b"`. Commas inside parentheses do not split a value, so `fx=fade(from=none,to=red,time=1) wave(time=3)` needs no quotes. `\` escapes the next character. Invalid markup is shown as plain text.
+Put quotes around values that contain `,` `}` or spaces: `ruby="a,b"`. Commas inside parentheses are fine without quotes. Use `\` to escape the next character. Invalid markup is shown as plain text.
 
 | Key | Example | Notes |
 |---|---|---|
-| color | `red`, `#FF8800` | vanilla style |
-| bold / italic / underline / strike / obfuscated, `format=bold\|italic` | `bold` | vanilla style |
-| font | `font=minecraft:alt` | vanilla style |
-| size | `size=2` (0.25–4) | multiplies when nested |
-| ruby (rubi), ruby_size | `ruby=かんじ` `ruby_size=0.8` | over the whole group |
-| fx | `fx=wave` / `fx="step step+step"` | see below |
-| cooldown, stagger, delay, repeat | `cooldown=10~20` | cycle control |
+| color | `red`, `#FF8800` | |
+| bold / italic / underline / strike / obfuscated | `bold` | `format=bold\|italic` also works |
+| font | `font=minecraft:alt` | |
+| size | `size=2` (0.25 to 4) | multiplied when nested |
+| ruby (rubi), ruby_size | `ruby=かんじ` `ruby_size=0.8` | applies to the whole group |
+| fx | `fx=wave` / `fx="fade(from=none,to=red,time=1) wave"` | see Effects |
+| cooldown, stagger, delay, repeat | `cooldown=10~20` | timing of effects |
 
 ### Nesting
 
 ```
-{{{{{{ダイア}fx=wave}{{モンド}fx="spin(turns=2) tilt(dir=right,deg=25)"}}color=aqua}{{の}size=0.5}{{剣}fx="rainbow+wave"}}ruby=最も使い慣れた剣}
+{{{{{{ダイア}fx=wave}{{モンド}fx=spin}}color=aqua}{{の}size=0.5}}ruby=だいやのもんど}
 ```
 
-Colors/format/font: inner wins · size: multiplied · effects: each layer plays independently · ruby: whole group.
+Color, format and font: the inner one wins. Size: multiplied. Effects: each layer plays on its own. Ruby: applies to the whole group.
 
 ### Effects
 
-Sequence with spaces (or `>`), parallel with `+`: `fx="fade(from=none,to=blue,time=1) bob(time=1) spin(turns=2)"`
+Play in order with a space (or `>`), or at the same time with `+`: `fx="fade(from=none,to=blue,time=1) bob(time=1) spin(turns=2)"`
 
 | Name | Arguments |
 |---|---|
-| bob / wave | speed (Hz), amp (px), phase, time |
+| bob / wave | speed, amp, phase, time |
 | shake | speed, amp, time |
-| spin | speed (turns/s), turns, dir=cw\|ccw, ease=smooth\|linear |
+| spin | speed, turns, dir=cw\|ccw, ease=smooth\|linear |
 | tilt | dir=left\|right\|up\|down, deg, in, hold, back=same\|fast, out |
 | fade | from, to (color / none), time |
-| rainbow | speed, sat (default 0.35), bri, spread |
+| rainbow | speed, sat, bri, spread |
 
 ### Named styles (`metadata_key`)
 
-Long specifications can be defined once in a resource pack and referenced by a short key, which helps where the input length is limited (signs, anvil, chat).
+Define a long style once in a resource pack and use it by a short name. This is useful where input length is limited (signs, anvil, chat).
 
 `assets/<namespace>/textmeta_styles.json`:
 
@@ -56,55 +55,53 @@ Long specifications can be defined once in a resource pack and referenced by a s
 ```
 
 ```
-{{Hello}metadata_key=intro}          // namespace omitted = textmeta:   (aliases: style=, mk=)
+{{Hello}metadata_key=intro}
 {{Hello}metadata_key=mymod:intro}
 ```
 
-Values written next to `metadata_key` win over the definition. Definitions cannot reference other definitions. Colour/format/font from a definition are applied when the text is parsed on the client (chat, tooltips, signs, hotbar...); if the text was parsed on the server (`/textmeta say`), only effects, size and ruby are resolved on the client.
-`/textmetademo` → **Styles** tab lists what is loaded.
+Values written next to `metadata_key` take priority over the definition. Open `/textmetademo` and use the **Styles** tab to see loaded styles.
 
 ### Translating effect names
 
-The demo screen's **Effects** tab shows `textmeta.effect.<namespace>.<path>.name` and `.desc` (use `.` for `/` in the path), e.g. `textmeta.effect.mymod.bounce.name`. Add them to your mod's lang files; without them the `EffectInfo` summary is shown. Do not write `{{` in lang values.
+The **Effects** tab of the demo screen shows `textmeta.effect.<namespace>.<path>.name` and `.desc`, for example `textmeta.effect.mymod.bounce.name`. Add them to your mod's lang files.
 
 ### Translation keys
 
-`assets/textmeta/key_styles.json` in any resource pack (reload with F3+T):
+Style any translatable text with `assets/textmeta/key_styles.json` in a resource pack (reload with F3+T):
 
 ```json
 { "attribute.name.generic.attack_damage": "fx=wave,color=gold" }
 ```
 
-Markup inside lang values (`"key": "{{text}fx=wave}"`) also works; `%s` arguments are preserved.
+Markup inside lang values (`"key": "{{text}fx=wave}"`) also works.
 
 ## Commands
 
 - `/textmeta preview <markup>`, `/textmeta say <markup>` (op)
-- `/textmetademo` (client): tabs - **Editor** (free input), **Effects** (every effect key with preview, including other mods'), **Styles** (resource-pack definitions)
+- `/textmetademo` (client_side): **Editor** for free input, **Effects** to preview every effect (including those from other mods), **Styles** to check resource pack styles
 
 ## API
 
 ```java
-Component c = TextMetaApi.parse("{{漢字}ruby=かんじ}");        // common (server safe)
-Component t = TextMetaApi.transform(component);                 // resolve markup in an existing Component
+Component c = TextMetaApi.parse("{{漢字}ruby=かんじ}");
+Component t = TextMetaApi.transform(component);
 TextEffects.register(new ResourceLocation("mymod", "bounce"), params -> new MyEffect(params),
-        new EffectInfo("Bouncing", "speed amp", "mymod:bounce"));   // shown in the demo screen's Effects tab
+        new EffectInfo("Bouncing", "speed amp", "mymod:bounce"));
 ```
 
-## Compatibility & performance notes
+## Compatibility & performance
 
-- One Mixin hook on Font's per-glyph output, plus two small ones on Component → text conversion. Ordinary glyphs return after a single field check. No replacement of vanilla rendering and no tooltip/GUI-specific hooks.
-- Modern UI: supported. When Modern UI's text engine is enabled, a separate Mixin (applied only if Modern UI is installed) hands text that carries TextMeta layers to a compatibility renderer built on `Font#drawInBatch`; all other text is left to Modern UI untouched. No compile-time dependency on Modern UI. Text with a background colour and glow-ink sign outlines are handled too (outlines are drawn through `Font#drawInBatch8xOutline` per piece, so they follow Modern UI's own outline rules). Known difference: kerning between an animated glyph and its neighbours is not applied.
-- The Mixin config is `required: false`: if a Mixin cannot be applied (e.g. another mod conflicts), the game does not crash — only color/format/font remain.
-- All parsing is bounded (input length, nesting depth, work budget); decoded data is cached.
-- Known limitations: size changes do not affect layout measurement (tooltip box width, wrapping); underline/strikethrough do not follow rotation or scaling; ruby does not change line height (a blank line is added in tooltips; use the vanilla "Line Spacing" option for chat).
+- Light on performance: normal text is not slowed down.
+- Modern UI: supported, including text with a background color and glow-ink sign outlines. Kerning between an animated character and its neighbors is not applied.
+- If another mod conflicts, the game does not crash. Only color, format and font keep working.
+- Known limitations: size does not change layout (tooltip width, line wrapping). Underline and strikethrough do not follow rotation or scaling. Ruby does not change line height (use the "Line Spacing" option for chat).
 
 ## Building
 
 Requires JDK 17.
 
 ```
-./gradlew build        # jar: build/libs/textmeta-1.20.1-<version>.jar
+./gradlew build
 ./gradlew runClient
 ```
 
@@ -114,4 +111,4 @@ Requires JDK 17.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

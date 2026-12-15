@@ -1,59 +1,44 @@
 # Changelog
 
-Versioning: bug fixes +0.0.1, feature additions +0.1.
+Versioning: bug fixes +0.0.1, new features +0.1.
 
 ## 0.8.1
-- Glow-ink signs with Modern UI: layered text (ruby / effects / size) is now outlined by handing each laid-out piece to
-  `Font#drawInBatch8xOutline`, so the outline follows the active text engine's own rules (Modern UI's outline offset setting,
-  black glow text drawn in the outline colour without an outline, in-world conditions) instead of an imitation. Scaled pieces
-  (ruby, size) get a proportionally scaled outline. This replaces the 0.8.0 outline-offset workaround.
+- Fixed: glow-ink signs with Modern UI now have correct outlines on text with ruby, effects or size changes.
 
 ## 0.8.0
-- Fixed: `fx=wave(speed=2,amp=3)` / `fx=fade(from=none,to=red)` in `textmeta_styles.json` (and in markup) were not applied unless quoted,
-  because the comma inside the parentheses split the value. Commas inside parentheses no longer split values, so quotes are optional.
-  Unrecognised `fx` values in resource definitions are now reported in the log.
-- Fixed: ruby on glow-ink signs had a jagged outline. The outline offset now scales with the glyph/ruby scale.
-- Demo screen: fixed the format hint overlapping the input box; every label, effect name and description is now a translation key
-  (en_us / ja_jp). Effect names/descriptions use `textmeta.effect.<namespace>.<path>.name|desc`, so other mods can translate their own effects.
+- Fixed: `fx=wave(speed=2,amp=3)` and similar values with commas were ignored unless quoted. Quotes are now optional.
+- Fixed: unknown `fx` values in resource pack styles are now reported in the log.
+- Fixed: ruby on glow-ink signs had a jagged outline.
+- Fixed: the format hint overlapped the input box in the demo screen.
+- Added: the demo screen is now fully translatable (English / Japanese). Other mods can translate their own effect names.
 
 ## 0.7.0
-- `metadata_key`: define named styles in resource packs (`assets/<ns>/textmeta_styles.json`) and use them with
-  `{{text}metadata_key=NAME}` - a short way around line-length limits (signs, anvil, chat). Explicit values override the definition.
-  Translation-key definitions (`key_styles.json`) may also reference them.
-- Glow-ink signs: fixed broken text with wave / rainbow / size (the outline lagged behind the text, rainbow replaced the
-  outline colour, size shifted the outline). Layered text now draws its outline with a shared renderer (vanilla and Modern UI).
-- Demo screen (`/textmetademo`) has tabs: Editor, Effects (every registered effect key with an animated preview;
-  effects added by other mods appear automatically) and Styles (resource-pack definitions).
-- API: `TextEffects.register(id, factory, EffectInfo)` to provide a description / parameters / sample for the Effects tab.
+- Added: `metadata_key` for named styles defined in resource packs.
+- Added: demo screen tabs: Editor, Effects and Styles.
+- Added: `TextEffects.register` can now take a description for the Effects tab.
+- Fixed: glow-ink signs showed broken text with wave, rainbow or size changes.
 
 ## 0.6.1
-- Signs: markup can now be typed and pasted. The edit screen judged the width of the raw markup against the
-  90px line limit and rejected it; it now also accepts a line whose visible (parsed) text fits.
-  An unfinished `{{...` tail is ignored while typing. The 384-character server limit still applies.
-  Config: `markup.signInput`.
+- Fixed: markup can now be typed and pasted into signs.
+- Added: config option `markup.signInput`.
 
 ## 0.6.0
-- Modern UI: effects now also apply to text drawn with a background colour (map banner labels, name tags)
-  and to glow-ink sign outlines, matching the range of text Modern UI itself renders.
-- Modern UI: colour effects (rainbow / fade) are passed as the draw colour instead of a per-frame Style,
-  so Modern UI's layout cache no longer grows with animated colours.
+- Added: Modern UI compatibility for text with a background color (map banners, name tags) and glow-ink sign outlines.
+- Fixed: animated colors (rainbow, fade) no longer cause lag with Modern UI.
 
 ## 0.5.0
-- Modern UI compatibility: ruby, size and animated effects now render when Modern UI's text engine is enabled.
-  Uses only Font's public draw methods; applied only when Modern UI is installed; no compile-time dependency.
+- Added: Modern UI compatibility. Ruby, size and effects now work with Modern UI's text engine.
 
 ## 0.4.0
-- Nested / overlapping markup: ruby over a whole range, with colors, sizes and effects on sub-ranges.
-- Ruby: larger default (0.7), `ruby_size`, automatic spacing when the ruby is wider than the base text.
-- Hotbar item name, boss bar, title, action bar, signs and all other Component rendering are supported.
-- Translation keys: markup inside lang values, and `assets/textmeta/key_styles.json` (language independent).
-- Scheduled effects (sequence `a b`, parallel `a+b`, `cooldown=10~20`, `stagger`, `repeat`):
-  `bob`, `wave`, `shake`, `spin`, `tilt`, `fade`, `rainbow`.
-- Tooltip: blank line inserted above ruby lines (configurable).
-- Demo screen (`/textmetademo`) with free input.
+- Added: nested and overlapping markup.
+- Added: effects (`bob`, `wave`, `shake`, `spin`, `tilt`, `fade`, `rainbow`) with sequence, parallel, `cooldown`, `stagger` and `repeat`.
+- Added: markup in translation keys and `key_styles.json`.
+- Added: support for item names, boss bars, titles, action bar and signs.
+- Added: `ruby_size` and automatic ruby spacing.
+- Added: demo screen (`/textmetademo`).
 
 ## 0.2.0
-- Mixin-based rendering for chat / signs / tooltips, effects, config.
+- Added: effects for chat, signs and tooltips, and a config file.
 
 ## 0.1.0
-- Initial release: per-character color, size, font, format, ruby.
+- Initial release: color, size, font, format and ruby for each character.

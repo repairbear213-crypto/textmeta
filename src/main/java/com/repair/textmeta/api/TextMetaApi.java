@@ -60,7 +60,7 @@ public final class TextMetaApi {
         Style st = Style.EMPTY;
         List<TextMeta> custom = null;
         for (TextMeta m : layers) {
-            if (m.ruby() != null && m.base() == null) m = m.withBase(text);
+            if (m.needsBase() && m.base() == null) m = m.withBase(text);
             st = m.vanillaStyle().applyTo(st);
             if (m.needsCustomRender()) {
                 if (custom == null) custom = new ArrayList<>();

@@ -20,6 +20,13 @@ Put quotes around values that contain `,` `}` or spaces: `ruby="a,b"`. Commas in
 | font | `font=minecraft:alt` | |
 | size | `size=2` (0.25 to 4) | multiplied when nested |
 | ruby (rubi), ruby_size | `ruby=かんじ` `ruby_size=0.8` | applies to the whole group |
+| opacity | `opacity=0.5` | 0 to 1 |
+| outline | `outline=red` | outline colour |
+| blur | `blur=0.8` | ink bleed (0 to 1) |
+| sup / sub | `sup` `sub` | superscript / subscript |
+| emphasis | `emphasis=dot` `emphasis=circle` | emphasis dots (below the text when ruby is used) |
+| underline / strike | `underline=double` `strike=dashed` | `double` `dashed` `dotted` (plain `underline` is a solid line) |
+| link | `link="https://example.com"` | clickable link (http / https only) |
 | fx | `fx=wave` / `fx="fade(from=none,to=red,time=1) wave"` | see Effects |
 | cooldown, stagger, delay, repeat | `cooldown=10~20` | timing of effects |
 
@@ -43,6 +50,22 @@ Play in order with a space (or `>`), or at the same time with `+`: `fx="fade(fro
 | tilt | dir=left\|right\|up\|down, deg, in, hold, back=same\|fast, out |
 | fade | from, to (color / none), time |
 | rainbow | speed, sat, bri, spread |
+| flip | axis=y\|x, speed, turns, dir, ease |
+| obfuscate | (obfuscated look only while it plays) |
+| scramble | speed, pool=auto\|latin\|digit\|kana\|kanji, reveal |
+| shuffle | interval |
+| swap | to=text |
+| fadein / fadeout | from, to, time |
+| blink | speed, duty, min, phase, smooth |
+| fly | dx, dy, fade, ease |
+| shatter | spread, grid, fade, hold, back |
+| outline | from, to (colour / none), time |
+| wait | time |
+
+Notes:
+- `swap` shows the new text in the same slots as the original, so keep the length similar. `,` `(` `)` `=` cannot be used in the text.
+- `shuffle` works on up to 64 characters per group.
+- `flip` squashes the text instead of mirroring it.
 
 ### Named styles (`metadata_key`)
 
@@ -92,7 +115,7 @@ TextEffects.register(new ResourceLocation("mymod", "bounce"), params -> new MyEf
 ## Compatibility & performance
 
 - Light on performance: normal text is not slowed down.
-- Modern UI: supported, including text with a background color and glow-ink sign outlines. Kerning between an animated character and its neighbors is not applied.
+- Modern UI: supported, including text with a background color and glow-ink sign outlines. Kerning between an animated character and its neighbors is not applied. With Modern UI, `shatter` is shown as a fade and `double` / `dashed` / `dotted` lines are shown as solid lines.
 - If another mod conflicts, the game does not crash. Only color, format and font keep working.
 - Known limitations: size does not change layout (tooltip width, line wrapping). Underline and strikethrough do not follow rotation or scaling. Ruby does not change line height (use the "Line Spacing" option for chat).
 

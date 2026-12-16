@@ -24,7 +24,14 @@ public final class GlyphHooks {
     private static final Matrix4f SAVED = new Matrix4f();
     private static final Matrix4f SHEAR = new Matrix4f();
     private static final Matrix4f RUBY = new Matrix4f();
+    private static final Matrix4f EMPH = new Matrix4f();
     private static final GlyphState STATE = new GlyphState();
+    /** 縁取り・にじみ用: 周囲8方向。 */
+    private static final float[][] RING = {{-1f, 0f}, {1f, 0f}, {0f, -1f}, {0f, 1f}, {-1f, -1f}, {1f, -1f}, {-1f, 1f}, {1f, 1f}};
+    /** 上付き/下付き文字の大きさと、基準線からのずらし量(px)。 */
+    private static final float SCRIPT_SCALE = 0.65f, SUP_RAISE = 3f, SUB_DROP = 1.5f;
+    /** これより薄い不透明度(4/255 未満)は vanilla が「指定なし(不透明)」として扱うので、描かない。 */
+    public static final float MIN_ALPHA = 4f / 255f;
 
     private GlyphHooks() {}
 
@@ -77,16 +84,51 @@ public final class GlyphHooks {
 
     private static int to8(float v) { return Math.max(0, Math.min(255, (int) (v * 255f + 0.5f))); }
 
-    public static GlyphState state(int baseColor) {
+    /**
+     * この文字に掛かる全レイヤ(外側→内側)の静的な指定と演出を、共有の GlyphState に累積して返す(描画スレッド専用)。
+     * 位置・回転は加算、拡大は乗算、色は内側が優先。size の積は layerSize に入る。
+     */
+    public static GlyphState eval(TextMeta[] stack, LayerRun[] runs, int runN, int idx, int cp, int baseColor) {
         GlyphState st = STATE;
         st.reset();
         st.baseColor = baseColor;
+        st.origCp = cp;
+        boolean anim = ClientConfig.animations;
+        boolean ruby = false;
+        float size = 1f;
+        double now = 0;
+        boolean clock = false;
+        for (TextMeta m : stack) {
+            size *= m.size();
+            if (m.ruby() != null) ruby = true;
+            if (m.hasStatic()) applyStatic(m, st, size);
+            Timeline tl = m.timeline();
+            if (tl != null && anim) {
+                if (!clock) { now = Util.getMillis() / 1000.0; clock = true; }
+                int k = indexOf(runs, runN, m);
+                st.layerBase = m.base();
+                tl.evaluate(st, k < 0 ? idx : idx - runs[k].start, now);
+            }
+        }
+        st.layerBase = null;
+        st.layerSize = size;
+        st.emphasisBelow = ruby;
         return st;
     }
 
-    /** 各レイヤの演出を同じ GlyphState に累積する(位置・回転は加算、拡大は乗算、色は内側が優先)。 */
-    public static void evaluate(Timeline tl, GlyphState st, int relIndex) {
-        tl.evaluate(st, relIndex, Util.getMillis() / 1000.0);
+    /** 演出を使わない静的な指定(不透明度・縁取り・にじみ・上付き下付き・傍点・線の種類)を反映する。 */
+    private static void applyStatic(TextMeta m, GlyphState st, float size) {
+        if (m.opacity() != 1f) st.alpha *= m.opacity();
+        if (m.outline() >= 0) st.outline = m.outline();
+        if (m.blur() > 0f) st.blur = Math.max(st.blur, m.blur());
+        int sc = m.script();
+        if (sc != 0) {
+            st.scale *= SCRIPT_SCALE;
+            st.dy += (sc == TextMeta.SUPERSCRIPT ? -SUP_RAISE : SUB_DROP) * size;
+        }
+        if (m.emphasis() != 0) st.emphasis = m.emphasis();
+        if (m.underlineStyle() != 0) st.underline = m.underlineStyle();
+        if (m.strikeStyle() != 0) st.strike = m.strikeStyle();
     }
 
     public static float advance(int cp, Style style) {
@@ -109,11 +151,71 @@ public final class GlyphHooks {
             if (st.rot != 0f) pose.rotateZ(st.rot);
             if (st.shearX != 0f || st.shearY != 0f) pose.mul(SHEAR.identity().m10(st.shearX).m01(st.shearY));
         }
-        if (s != 1f) pose.scale(s, s, 1f);
+        float sx = s, sy = s;
+        if (st != null) { sx *= st.flipX; sy *= st.flipY; }
+        if (sx != 1f || sy != 1f) pose.scale(sx, sy, 1f);
         pose.translate(-cx, -cy, 0f);
     }
 
     public static void end(Matrix4f pose) { pose.set(SAVED); }
+
+    // ---------------------------------------------------------------- 縁取り・にじみ・傍点・分裂
+    public static int alphaByte(float a) { return Math.max(0, Math.min(255, (int) (a * 255f + 0.5f))); }
+
+    /**
+     * 文字の周囲8方向に同じ文字を重ねて、縁取り(色の指定)とにじみ(元の色の薄い重ね)を描く。本体はこの後に呼び出し側が描く。
+     * Font の公開API(drawInBatch)だけを使うので、vanilla / Modern UI のどちらでも動く。影は付けない。
+     * @param glyph    1文字(insertion なし)の文字列
+     * @param mainRgb  本体の色(0xRRGGBB)。にじみの色に使う
+     * @param a        本体の不透明度(0〜1)
+     */
+    public static void drawHalo(Font font, FormattedCharSequence glyph, float x, float y, Matrix4f pose,
+                                MultiBufferSource buf, Font.DisplayMode mode, int light, int mainRgb, float a, GlyphState st) {
+        if (st.blur > 0f) {
+            float b = Math.min(st.blur, 1f);
+            float r = 0.5f + 0.75f * b;
+            float pa = a * (0.10f + 0.16f * b);
+            if (pa >= MIN_ALPHA) {
+                int argb = (alphaByte(pa) << 24) | (mainRgb & 0xFFFFFF);
+                for (float[] o : RING) font.drawInBatch(glyph, x + o[0] * r, y + o[1] * r, argb, false, pose, buf, mode, 0, light);
+            }
+        }
+        if (st.outline >= 0) {
+            float oa = a * st.outlineAlpha;
+            if (oa >= MIN_ALPHA) {
+                int argb = (alphaByte(oa) << 24) | (st.outline & 0xFFFFFF);
+                for (float[] o : RING) font.drawInBatch(glyph, x + o[0], y + o[1], argb, false, pose, buf, mode, 0, light);
+            }
+        }
+    }
+
+    /** 傍点の文字(点=・、丸=○)。本文の装飾(下線・取り消し線・文字化け)は引き継がない。 */
+    public static FormattedCharSequence emphasisGlyph(int kind, Style style) {
+        Style s = style.withUnderlined(false).withStrikethrough(false).withObfuscated(false).withInsertion(null);
+        return FormattedCharSequence.codepoint(kind == TextMeta.EMPHASIS_CIRCLE ? 0x25CB : 0x30FB, s);
+    }
+
+    /** 傍点を描くための行列(共有のスクラッチ)。位置は文字の上、below なら下。描画は呼び出し側が x=0,y=0 で行う。 */
+    public static Matrix4f emphasisPose(Font font, FormattedCharSequence dot, int kind, boolean below,
+                                        Matrix4f pose, float x, float y, float adv) {
+        float sc = kind == TextMeta.EMPHASIS_CIRCLE ? 0.5f : 0.6f;
+        float dw = font.getSplitter().stringWidth(dot);
+        float px = x + adv * 0.5f - dw * sc * 0.5f;
+        float py = below ? y + 9f : y - 5f;
+        return EMPH.set(pose).translate(px, py, 0f).scale(sc, sc, 1f);
+    }
+
+    /** 文字を細かい破片に分けて、散らして描く(vanilla 描画のみ)。amount と散らばり方は st に従う。 */
+    public static void drawShatter(Font font, FormattedCharSequence glyph, float x, float y, int argb, Matrix4f pose,
+                                   MultiBufferSource buf, Font.DisplayMode mode, int light, GlyphState st) {
+        ShatterBuffer sb = ShatterBuffer.SHARED;
+        sb.begin(buf, pose, st);
+        try {
+            font.drawInBatch(glyph, x, y, argb, false, pose, sb, mode, 0, light);
+        } finally {
+            sb.end();
+        }
+    }
 
     // ---------------------------------------------------------------- ルビ
     public static float rubyScale(TextMeta m) { return m.rubySize() > 0f ? m.rubySize() : ClientConfig.rubyScale; }

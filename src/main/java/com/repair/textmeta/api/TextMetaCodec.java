@@ -38,7 +38,14 @@ public final class TextMetaCodec {
         if (m.size() != 1f) sb.append("size=").append(m.size()).append(';');
         if (m.ruby() != null) { sb.append("ruby="); escape(sb, m.ruby()); sb.append(';'); }
         if (m.rubySize() > 0f) sb.append("ruby_size=").append(m.rubySize()).append(';');
-        if (m.ruby() != null && m.base() != null) { sb.append("base="); escape(sb, m.base()); sb.append(';'); }
+        if (m.base() != null) { sb.append("base="); escape(sb, m.base()); sb.append(';'); }   // base は ruby か shuffle のときだけ保持される
+        if (m.opacity() != 1f) sb.append("opacity=").append(m.opacity()).append(';');
+        if (m.outline() >= 0) sb.append("outline=#").append(Integer.toHexString(0x1000000 | m.outline()).substring(1)).append(';');
+        if (m.blur() > 0f) sb.append("blur=").append(m.blur()).append(';');
+        if (m.script() != 0) sb.append("sc=").append(m.script()).append(';');
+        if (m.emphasis() != 0) sb.append("em=").append(m.emphasis()).append(';');
+        if (m.underlineStyle() != 0) sb.append("ul=").append(m.underlineStyle()).append(';');
+        if (m.strikeStyle() != 0) sb.append("st=").append(m.strikeStyle()).append(';');
         if (m.styleKey() != null) { sb.append("style="); escape(sb, m.styleKey()); sb.append(';'); }
         if (m.fx() != null) { sb.append("fx="); escape(sb, m.fx()); sb.append(';'); }
         if (m.cooldownMin() > 0f || m.cooldownMax() > 0f) {
@@ -117,10 +124,20 @@ public final class TextMetaCodec {
         if (eq <= 0) return;
         String k = entry.substring(0, eq), v = entry.substring(eq + 1);
         switch (k) {
-            case "size", "ruby", "ruby_size", "style", "fx", "cooldown", "stagger", "delay", "repeat" -> b.set(k, v);
+            case "size", "ruby", "ruby_size", "style", "fx", "cooldown", "stagger", "delay", "repeat",
+                    "opacity", "outline", "blur" -> b.set(k, v);
             case "base" -> b.base(v);
+            case "sc" -> { Integer i = parseInt(v); if (i != null) b.script(i); }
+            case "em" -> { Integer i = parseInt(v); if (i != null) b.emphasis(i); }
+            case "ul" -> { Integer i = parseInt(v); if (i != null) b.underlineStyle(i); }
+            case "st" -> { Integer i = parseInt(v); if (i != null) b.strikeStyle(i); }
             default -> { if (k.startsWith("p.")) b.extra(k.substring(2), v); }
         }
+    }
+
+    @Nullable
+    private static Integer parseInt(String v) {
+        try { return Integer.parseInt(v.trim()); } catch (NumberFormatException e) { return null; }
     }
 
     private static void escape(StringBuilder sb, String s) {

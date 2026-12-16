@@ -49,6 +49,15 @@ public final class DemoScreen extends Screen {
             {"Spin", "{{SPIN}fx=spin(turns=2,speed=1),cooldown=2~4,stagger=0.1}"},
             {"Tilt", "{{TILT TEXT}fx=tilt(dir=right,deg=30,in=0.4,back=fast),cooldown=1}"},
             {"Sequence", SEQ},
+            {"Flip", "{{FLIP 3D}fx=flip(turns=1),cooldown=1~2,stagger=0.1}"},
+            {"Scramble", "{{ランダムな文字です}fx=scramble(reveal=0.15,time=2.5),cooldown=1~2}"},
+            {"Shuffle", "{{あいうえおかきくけこ}fx=shuffle(interval=0.8)}"},
+            {"Swap", "{{テキスト1}fx=\"wait(time=1.5) swap(to=テキスト2,time=1.5)\",cooldown=1}"},
+            {"Fade", "{{FADE IN / OUT}fx=\"fadein(time=1) wait(time=1) fadeout(time=1)\",cooldown=1}"},
+            {"Blink", "{{BLINK}fx=blink(speed=2),color=gold}"},
+            {"Fly", "{{FLY AWAY}fx=fly(dx=120,dy=-30,fade=1,time=2),cooldown=1,stagger=0.08}"},
+            {"Shatter", "{{SHATTER}fx=shatter(time=2.5,spread=50),cooldown=1,stagger=0.05}"},
+            {"Decor", "{{Outline}outline=red,bold} {{Blur}blur=0.8,color=aqua} H{{2}sub}O x{{2}sup} {{重要}emphasis=dot} {{double}underline=double} {{dashed}underline=dashed} {{dotted}strike=dotted} {{link}link=\"https://example.com\"} {{50%}opacity=0.5}"},
     };
 
     private static Tab lastTab = Tab.EDITOR;

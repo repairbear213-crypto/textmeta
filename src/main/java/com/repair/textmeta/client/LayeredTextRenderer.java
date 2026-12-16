@@ -4,8 +4,6 @@ import com.mojang.logging.LogUtils;
 import com.repair.textmeta.api.TextMeta;
 import com.repair.textmeta.api.TextMetaCodec;
 import com.repair.textmeta.api.effect.GlyphState;
-import com.repair.textmeta.api.effect.Timeline;
-import com.repair.textmeta.config.ClientConfig;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -142,7 +140,12 @@ public final class LayeredTextRenderer {
 
         /** 断片を1つ描く。縁取りモードでは縁取りの描画に任せる。 */
         private void drawPiece(FormattedCharSequence seq, float px, float py, int col, Matrix4f m) {
-            if (outline) font.drawInBatch8xOutline(seq, px, py, col, outlineColor, m, buf, light);
+            drawPiece(seq, px, py, col, m, outlineColor);
+        }
+
+        /** outlineCol は縁取りモードのときの縁取りの色(縁取りの色の演出・指定がある文字用)。 */
+        private void drawPiece(FormattedCharSequence seq, float px, float py, int col, Matrix4f m, int outlineCol) {
+            if (outline) font.drawInBatch8xOutline(seq, px, py, col, outlineCol, m, buf, light);
             else font.drawInBatch(seq, px, py, col, shadow, m, buf, mode, 0, light);
         }
 
@@ -157,42 +160,61 @@ public final class LayeredTextRenderer {
             if (stack == null) { plain(cp, style); return true; }
             index = idx + 1;
 
-            float size = 1f;
-            GlyphState st = null;
-            for (TextMeta m : stack) {
-                size *= m.size();
-                Timeline tl = m.timeline();
-                if (tl != null && ClientConfig.animations) {
-                    if (st == null) st = GlyphHooks.state(baseRgb(style));
-                    int k = GlyphHooks.indexOf(runs, runN, m);
-                    GlyphHooks.evaluate(tl, st, k < 0 ? idx : idx - runs[k].start);
-                }
-            }
+            GlyphState st = GlyphHooks.eval(stack, runs, runN, idx, cp, baseRgb(style));
+            float size = st.layerSize;
             if (runN > 0) GlyphHooks.updateRuns(runs, runN, stack, size);
 
-            boolean moved = size != 1f || (st != null && st.isTransforming());
-            boolean recolor = st != null && st.color >= 0;
-            if (!moved && !recolor) { plain(cp, style); return true; }   // ルビのみ等: 区間でまとめて描く
+            boolean moved = size != 1f || st.isTransforming();
+            boolean recolor = st.color >= 0;
+            boolean special = st.isSpecial(false);      // 下線/取り消し線の種類は、標準の線(Style)で代用して描く
+            if (!moved && !recolor && !special) { plain(cp, style); return true; }   // ルビのみ等: 区間でまとめて描く
 
             flush();
-            float s = size * (st == null ? 1f : st.scale);
+            float s = size * st.scale;
             Style ds = style.withInsertion(null);
+            if (st.obfuscated) ds = ds.withObfuscated(true);
             int colorParam = color;
+            int rgb = baseRgb(style);
             if (recolor) {
                 // 色は Style に載せず描画引数で渡す(Style が毎フレーム変わると Modern UI のキャッシュが肥大する)
                 ds = ds.withColor((TextColor) null);
                 colorParam = (color & 0xFF000000) | (st.color & 0xFFFFFF);
+                rgb = st.color & 0xFFFFFF;
             }
-            FormattedCharSequence g = FormattedCharSequence.codepoint(cp, ds);
+            // 不透明度。分裂(shatter)は、互換描画では散らばる代わりに薄くなって戻る
+            float alpha = ((color >>> 24) & 255) / 255f * st.alpha;
+            if (st.shatter > 0f) alpha *= 1f - st.shatter;
+            boolean faded = st.alpha != 1f || st.shatter > 0f;
+
+            int dcp = st.cp >= 0 ? st.cp : cp;           // 別の文字に差し替える演出(scramble / shuffle / swap)
+            boolean subst = dcp != cp;
+            FormattedCharSequence g = FormattedCharSequence.codepoint(dcp, ds);
             float adv = font.getSplitter().stringWidth(g);
+            float slot = subst ? font.getSplitter().stringWidth(FormattedCharSequence.codepoint(cp, ds)) : adv;   // 行の送りは元の文字の幅
+            if (faded && alpha < GlyphHooks.MIN_ALPHA) { x += slot * s; return true; }   // 見えない文字は描かず、送りだけ進める
+            if (faded) colorParam = (GlyphHooks.alphaByte(alpha) << 24) | (colorParam & 0xFFFFFF);
+            if (subst) { st.dx += (slot - adv) * s * 0.5f; moved = true; }
+
             Matrix4f m = base;
             if (moved) {
                 SCRATCH.set(base);
                 GlyphHooks.applyTransform(SCRATCH, st, s, x, y, adv);
                 m = SCRATCH;
             }
-            drawPiece(g, x, y, colorParam, m);
-            x += adv * s;
+            int oc = outlineColor;
+            if (st.outline >= 0) {
+                if (outline) { if (st.outlineAlpha >= GlyphHooks.MIN_ALPHA) oc = (GlyphHooks.alphaByte(st.outlineAlpha) << 24) | (st.outline & 0xFFFFFF); }
+                else GlyphHooks.drawHalo(font, g, x, y, m, buf, mode, light, rgb, alpha, st);
+            } else if (st.blur > 0f && !outline) {
+                GlyphHooks.drawHalo(font, g, x, y, m, buf, mode, light, rgb, alpha, st);
+            }
+            drawPiece(g, x, y, colorParam, m, oc);
+            if (st.emphasis != 0) {
+                FormattedCharSequence dot = GlyphHooks.emphasisGlyph(st.emphasis, ds);
+                Matrix4f dm = GlyphHooks.emphasisPose(font, dot, st.emphasis, st.emphasisBelow, m, x, y, slot);
+                drawPiece(dot, 0f, 0f, colorParam, dm, oc);
+            }
+            x += slot * s;
             return true;
         }
 

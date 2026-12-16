@@ -6,6 +6,7 @@ import com.repair.textmeta.api.effect.GlyphState;
 import com.repair.textmeta.client.GlyphHooks;
 import com.repair.textmeta.client.LayeredTextRenderer;
 import com.repair.textmeta.client.LayerRun;
+import com.repair.textmeta.client.LinkHits;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.font.glyphs.BakedGlyph;
@@ -72,6 +73,11 @@ public abstract class FontStringRenderOutputMixin {
         float size = st.layerSize;
         if (this.textmeta$runN > 0) GlyphHooks.updateRuns(this.textmeta$runs, this.textmeta$runN, stack, size);
 
+        // リンク: 画面の描画中なら、クリック判定用に位置を覚える(影の描画では重複するので除く)
+        if (st.link && !this.dropShadow && LinkHits.active()) {
+            LinkHits.add(this.pose, this.x, this.y, GlyphHooks.advance(cp, style) * size * st.scale, 9f, style);
+        }
+
         boolean moved = size != 1f || st.isTransforming();
         boolean recolor = st.color >= 0;
         boolean special = st.isSpecial(true);
@@ -86,10 +92,15 @@ public abstract class FontStringRenderOutputMixin {
 
         float x0 = this.x;
         float a0 = this.a;
-        float alpha = a0 * st.alpha;
         boolean shadowPass = this.dropShadow;
-        if ((st.alpha != 1f && alpha < GlyphHooks.MIN_ALPHA) || (st.shatter > 0f && shadowPass)) {
-            this.x = x0 + slot * s;                                  // 見えない文字は描かず、送りだけ進める
+        float baseA = a0 * st.alpha;
+        float alpha = baseA * st.blend;                              // 本体(新しい文字)の不透明度
+        float alpha2 = st.cp2 >= 0 ? baseA * (1f - st.blend) : 0f;   // 切り替え前の文字(薄れていく)の不透明度
+        boolean faded = st.alpha != 1f || st.blend != 1f;
+        boolean drawMain = !(faded && alpha < GlyphHooks.MIN_ALPHA); // 薄すぎる(見えない)文字は描かない
+        boolean drawOld = alpha2 >= GlyphHooks.MIN_ALPHA;
+        if ((!drawMain && !drawOld) || (st.shatter > 0f && shadowPass)) {
+            this.x = x0 + slot * s;                                  // 描かずに送りだけ進める
             cir.setReturnValue(true);
             return;
         }
@@ -101,41 +112,54 @@ public abstract class FontStringRenderOutputMixin {
         if (st.strike != 0) ds = ds.withStrikethrough(false);
 
         boolean ok = true;
+        boolean advanced = subst || !drawMain;                       // 本体を vanilla に描かせない場合は、送りを自分で進める
         if (moved) GlyphHooks.begin(this.pose, st, s, x0, this.y, adv);
-        if (st.alpha != 1f) this.a = alpha;
+        if (faded) this.a = alpha;
         this.textmeta$busy = true;
         try {
-            boolean extras = !shadowPass && (st.outline >= 0 || st.blur > 0f || st.emphasis != 0 || st.shatter > 0f);
+            boolean extras = !shadowPass && (st.outline >= 0 || st.blur > 0f || st.emphasis != 0 || st.shatter > 0f || drawOld);
             Font font = extras ? Minecraft.getInstance().font : null;
             int rgb = extras ? GlyphHooks.baseColor(ds, this.r, this.g, this.b, this.dimFactor) : 0;
-            FormattedCharSequence one = null;
-            if (extras && (st.outline >= 0 || st.blur > 0f || st.shatter > 0f)) {
-                one = FormattedCharSequence.codepoint(dcp, ds.withInsertion(null));
-                if (st.outline >= 0 || st.blur > 0f) {
-                    GlyphHooks.drawHalo(font, one, x0, this.y, this.pose, this.bufferSource, this.mode,
-                            this.packedLightCoords, rgb, alpha, st);
-                }
-            }
-            if (st.shatter > 0f) {
-                int argb = (GlyphHooks.alphaByte(alpha) << 24) | (rgb & 0xFFFFFF);
-                GlyphHooks.drawShatter(font, one, x0, this.y, argb, this.pose, this.bufferSource, this.mode,
-                        this.packedLightCoords, st);
-            } else {
-                ok = ((FormattedCharSink) (Object) this).accept(pos, ds, dcp);
-            }
-            if (extras && st.emphasis != 0) {
-                FormattedCharSequence dot = GlyphHooks.emphasisGlyph(st.emphasis, ds);
-                Matrix4f dm = GlyphHooks.emphasisPose(font, dot, st.emphasis, st.emphasisBelow, this.pose, x0, this.y, slot);
-                font.drawInBatch(dot, 0f, 0f, (GlyphHooks.alphaByte(alpha) << 24) | (rgb & 0xFFFFFF), false, dm,
+            Style plain = extras ? ds.withInsertion(null) : null;
+            // 切り替え前の文字(クロスフェード)。新しい文字の下に、中央をそろえて描く
+            if (extras && drawOld) {
+                int cp2 = st.cp2;
+                float adv2 = GlyphHooks.advance(cp2, style);
+                font.drawInBatch(FormattedCharSequence.codepoint(cp2, plain), x0 + (adv - adv2) * 0.5f, this.y,
+                        (GlyphHooks.alphaByte(alpha2) << 24) | (rgb & 0xFFFFFF), false, this.pose,
                         this.bufferSource, this.mode, 0, this.packedLightCoords);
             }
-            if (st.underline != 0 || st.strike != 0) this.textmeta$lines(ds, st, x0, slot * s, s);
+            if (drawMain) {
+                FormattedCharSequence one = null;
+                if (extras && (st.outline >= 0 || st.blur > 0f || st.shatter > 0f)) {
+                    one = FormattedCharSequence.codepoint(dcp, plain);
+                    if (st.outline >= 0 || st.blur > 0f) {
+                        GlyphHooks.drawHalo(font, one, x0, this.y, this.pose, this.bufferSource, this.mode,
+                                this.packedLightCoords, rgb, alpha, st);
+                    }
+                }
+                boolean shattered = false;
+                if (st.shatter > 0f) {
+                    int argb = (GlyphHooks.alphaByte(alpha) << 24) | (rgb & 0xFFFFFF);
+                    shattered = GlyphHooks.drawShatter(font, one, x0, this.y, argb, this.pose, this.bufferSource, this.mode,
+                            this.packedLightCoords, st);
+                    advanced |= shattered;
+                }
+                if (!shattered) ok = ((FormattedCharSink) (Object) this).accept(pos, ds, dcp);
+                if (extras && st.emphasis != 0) {
+                    FormattedCharSequence dot = GlyphHooks.emphasisGlyph(st.emphasis, ds);
+                    Matrix4f dm = GlyphHooks.emphasisPose(font, dot, st.emphasis, st.emphasisBelow, this.pose, x0, this.y, slot);
+                    font.drawInBatch(dot, 0f, 0f, (GlyphHooks.alphaByte(alpha) << 24) | (rgb & 0xFFFFFF), false, dm,
+                            this.bufferSource, this.mode, 0, this.packedLightCoords);
+                }
+                if (st.underline != 0 || st.strike != 0) this.textmeta$lines(ds, st, x0, slot * s, s);
+            }
         } finally {
             this.textmeta$busy = false;
             this.a = a0;
             if (moved) GlyphHooks.end(this.pose);
         }
-        if (subst || st.shatter > 0f) this.x = x0 + slot * s;
+        if (advanced) this.x = x0 + slot * s;
         else if (moved && s != 1f) this.x = x0 + (this.x - x0) * s;  // 拡大した分だけ送り幅を広げる
         cir.setReturnValue(ok);
     }
@@ -152,17 +176,18 @@ public abstract class FontStringRenderOutputMixin {
             cg = ((c >> 8) & 255) / 255f * this.dimFactor;
             cb = (c & 255) / 255f * this.dimFactor;
         }
-        float xs = x0 + st.dx + f7 - 1f, xe = x0 + st.dx + f7 + width;
+        // 模様は影をずらす前の座標で作り、あとから f7 だけずらす(影の点が本体の点の真下に重なる。ずらした後で作ると、点線の影が隙間に入り込んで見える)
+        float xs = x0 + st.dx - 1f, xe = x0 + st.dx + width;
         float yb = this.y + st.dy + f7;
-        if (st.underline != 0) this.textmeta$pattern(st.underline, xs, xe, yb + 8f, s, cr, cg, cb);
-        if (st.strike != 0) this.textmeta$pattern(st.strike, xs, xe, yb + (st.strike == TextMeta.LINE_DOUBLE ? 2.5f : 3.5f), s, cr, cg, cb);
+        if (st.underline != 0) this.textmeta$pattern(st.underline, xs, xe, f7, yb + 8f, s, cr, cg, cb);
+        if (st.strike != 0) this.textmeta$pattern(st.strike, xs, xe, f7, yb + (st.strike == TextMeta.LINE_DOUBLE ? 2.5f : 3.5f), s, cr, cg, cb);
     }
 
     @Unique
-    private void textmeta$pattern(int kind, float xs, float xe, float top, float th, float cr, float cg, float cb) {
+    private void textmeta$pattern(int kind, float xs, float xe, float sh, float top, float th, float cr, float cg, float cb) {
         if (kind == TextMeta.LINE_DOUBLE) {
-            this.textmeta$rect(xs, xe, top, th, cr, cg, cb);
-            this.textmeta$rect(xs, xe, top + 2f * th, th, cr, cg, cb);
+            this.textmeta$rect(xs + sh, xe + sh, top, th, cr, cg, cb);
+            this.textmeta$rect(xs + sh, xe + sh, top + 2f * th, th, cr, cg, cb);
             return;
         }
         float period = kind == TextMeta.LINE_DASHED ? 4f : 2f;
@@ -170,7 +195,7 @@ public abstract class FontStringRenderOutputMixin {
         int guard = 0;
         for (float c = (float) Math.floor(xs / period) * period; c < xe && guard++ < 64; c += period) {
             float a = Math.max(c, xs), b = Math.min(c + on, xe);
-            if (b > a) this.textmeta$rect(a, b, top, th, cr, cg, cb);
+            if (b > a) this.textmeta$rect(a + sh, b + sh, top, th, cr, cg, cb);
         }
     }
 

@@ -164,6 +164,11 @@ public final class LayeredTextRenderer {
             float size = st.layerSize;
             if (runN > 0) GlyphHooks.updateRuns(runs, runN, stack, size);
 
+            // リンク: 画面の描画中なら、クリック判定用に位置を覚える
+            if (st.link && LinkHits.active()) {
+                LinkHits.add(base, x, y, font.getSplitter().stringWidth(FormattedCharSequence.codepoint(cp, style)) * size * st.scale, 9f, style);
+            }
+
             boolean moved = size != 1f || st.isTransforming();
             boolean recolor = st.color >= 0;
             boolean special = st.isSpecial(false);      // 下線/取り消し線の種類は、標準の線(Style)で代用して描く
@@ -181,17 +186,22 @@ public final class LayeredTextRenderer {
                 colorParam = (color & 0xFF000000) | (st.color & 0xFFFFFF);
                 rgb = st.color & 0xFFFFFF;
             }
-            // 不透明度。分裂(shatter)は、互換描画では散らばる代わりに薄くなって戻る
-            float alpha = ((color >>> 24) & 255) / 255f * st.alpha;
-            if (st.shatter > 0f) alpha *= 1f - st.shatter;
-            boolean faded = st.alpha != 1f || st.shatter > 0f;
+            // 分裂(shatter)は破片に分けて描く。使えない場合(縁取りモード、または破片の描画に失敗した場合)は、薄くなって戻る表現で代用する
+            boolean tiles = st.shatter > 0f && !outline && GlyphHooks.shatterUsable();
+            float baseA = ((color >>> 24) & 255) / 255f * st.alpha;
+            if (st.shatter > 0f && !tiles) baseA *= 1f - st.shatter;
+            float alpha = baseA * st.blend;                              // 本体(新しい文字)の不透明度
+            float alpha2 = st.cp2 >= 0 ? baseA * (1f - st.blend) : 0f;   // 切り替え前の文字(薄れていく)の不透明度
+            boolean faded = st.alpha != 1f || st.blend != 1f || (st.shatter > 0f && !tiles);
+            boolean drawMain = !(faded && alpha < GlyphHooks.MIN_ALPHA);
+            boolean drawOld = alpha2 >= GlyphHooks.MIN_ALPHA;
 
             int dcp = st.cp >= 0 ? st.cp : cp;           // 別の文字に差し替える演出(scramble / shuffle / swap)
             boolean subst = dcp != cp;
             FormattedCharSequence g = FormattedCharSequence.codepoint(dcp, ds);
             float adv = font.getSplitter().stringWidth(g);
             float slot = subst ? font.getSplitter().stringWidth(FormattedCharSequence.codepoint(cp, ds)) : adv;   // 行の送りは元の文字の幅
-            if (faded && alpha < GlyphHooks.MIN_ALPHA) { x += slot * s; return true; }   // 見えない文字は描かず、送りだけ進める
+            if (!drawMain && !drawOld) { x += slot * s; return true; }   // 見えない文字は描かず、送りだけ進める
             if (faded) colorParam = (GlyphHooks.alphaByte(alpha) << 24) | (colorParam & 0xFFFFFF);
             if (subst) { st.dx += (slot - adv) * s * 0.5f; moved = true; }
 
@@ -201,18 +211,33 @@ public final class LayeredTextRenderer {
                 GlyphHooks.applyTransform(SCRATCH, st, s, x, y, adv);
                 m = SCRATCH;
             }
-            int oc = outlineColor;
-            if (st.outline >= 0) {
-                if (outline) { if (st.outlineAlpha >= GlyphHooks.MIN_ALPHA) oc = (GlyphHooks.alphaByte(st.outlineAlpha) << 24) | (st.outline & 0xFFFFFF); }
-                else GlyphHooks.drawHalo(font, g, x, y, m, buf, mode, light, rgb, alpha, st);
-            } else if (st.blur > 0f && !outline) {
-                GlyphHooks.drawHalo(font, g, x, y, m, buf, mode, light, rgb, alpha, st);
+            if (drawOld) {
+                int cp2 = st.cp2;
+                FormattedCharSequence g2 = FormattedCharSequence.codepoint(cp2, ds);
+                float adv2 = font.getSplitter().stringWidth(g2);
+                drawPiece(g2, x + (adv - adv2) * 0.5f, y, (GlyphHooks.alphaByte(alpha2) << 24) | (colorParam & 0xFFFFFF), m);
             }
-            drawPiece(g, x, y, colorParam, m, oc);
-            if (st.emphasis != 0) {
-                FormattedCharSequence dot = GlyphHooks.emphasisGlyph(st.emphasis, ds);
-                Matrix4f dm = GlyphHooks.emphasisPose(font, dot, st.emphasis, st.emphasisBelow, m, x, y, slot);
-                drawPiece(dot, 0f, 0f, colorParam, dm, oc);
+            if (drawMain) {
+                int oc = outlineColor;
+                if (st.outline >= 0) {
+                    if (outline) { if (st.outlineAlpha >= GlyphHooks.MIN_ALPHA) oc = (GlyphHooks.alphaByte(st.outlineAlpha) << 24) | (st.outline & 0xFFFFFF); }
+                    else GlyphHooks.drawHalo(font, g, x, y, m, buf, mode, light, rgb, alpha, st);
+                } else if (st.blur > 0f && !outline) {
+                    GlyphHooks.drawHalo(font, g, x, y, m, buf, mode, light, rgb, alpha, st);
+                }
+                // 破片への分割は、文字の描画側(Modern UI)が通常の頂点の渡し方をしている場合だけ動く。失敗したら以後は薄くなる表現になる
+                boolean shattered = tiles && GlyphHooks.drawShatter(font, g, x, y, colorParam, m, buf, mode, light, st);
+                if (!shattered) {
+                    if (tiles) {   // 分割に失敗した直後の1文字: 薄くなる表現で代用
+                        colorParam = (GlyphHooks.alphaByte(Math.max(alpha * (1f - st.shatter), GlyphHooks.MIN_ALPHA)) << 24) | (colorParam & 0xFFFFFF);
+                    }
+                    drawPiece(g, x, y, colorParam, m, oc);
+                }
+                if (st.emphasis != 0) {
+                    FormattedCharSequence dot = GlyphHooks.emphasisGlyph(st.emphasis, ds);
+                    Matrix4f dm = GlyphHooks.emphasisPose(font, dot, st.emphasis, st.emphasisBelow, m, x, y, slot);
+                    drawPiece(dot, 0f, 0f, colorParam, dm, oc);
+                }
             }
             x += slot * s;
             return true;

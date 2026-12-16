@@ -31,15 +31,24 @@ public final class GlyphState {
     public boolean obfuscated;
     /** 別の文字に差し替える場合のコードポイント。-1 で差し替えなし。 */
     public int cp = -1;
+    /**
+     * 文字の差し替えをなめらかに切り替えるための「切り替え前の文字」。-1 でなし。
+     * 指定すると、cp(新しい文字)は blend の割合で現れ、cp2 は 1-blend の割合で消えていく。
+     */
+    public int cp2 = -1;
+    /** cp2 と cp の切り替えの進み具合(0〜1)。1 で新しい文字だけ。 */
+    public float blend = 1f;
     /** 分裂の進み具合(0〜1)。0 より大きいと文字が細かい破片になって散らばる。 */
     public float shatter;
     /** 分裂: 散らばる距離(px)、分割数(1辺)、消えやすさ(0〜1)、乱数の種 */
-    public float shatterSpread, shatterFade;
+    public float shatterSpread, shatterFade, shatterFall;
     public int shatterGrid, shatterSeed;
 
     /** 傍点(0=なし 1=点 2=丸)。位置は上、ルビが付いている場合は下。(静的な指定用) */
     public int emphasis;
     public boolean emphasisBelow;
+    /** リンク(クリックで開ける)の文字か。(静的な指定用) */
+    public boolean link;
     /** 下線/取り消し線の種類(0=標準 1=二重線 2=破線 3=点線)。(静的な指定用) */
     public int underline, strike;
 
@@ -54,9 +63,9 @@ public final class GlyphState {
 
     public void reset() {
         dx = 0; dy = 0; rot = 0; shearX = 0; shearY = 0; scale = 1f; flipX = 1f; flipY = 1f; alpha = 1f;
-        color = -1; outline = -1; outlineAlpha = 1f; blur = 0f; obfuscated = false; cp = -1;
-        shatter = 0f; shatterSpread = 0f; shatterFade = 0f; shatterGrid = 0; shatterSeed = 0;
-        emphasis = 0; emphasisBelow = false; underline = 0; strike = 0;
+        color = -1; outline = -1; outlineAlpha = 1f; blur = 0f; obfuscated = false; cp = -1; cp2 = -1; blend = 1f;
+        shatter = 0f; shatterSpread = 0f; shatterFade = 0f; shatterFall = 0f; shatterGrid = 0; shatterSeed = 0;
+        emphasis = 0; emphasisBelow = false; link = false; underline = 0; strike = 0;
         baseColor = 0xFFFFFF; origCp = -1; layerBase = null; layerSize = 1f;
     }
 
@@ -71,7 +80,8 @@ public final class GlyphState {
      * @param lines false なら、下線/取り消し線の種類(標準の線で代用できる互換描画では不要)を数えない
      */
     public boolean isSpecial(boolean lines) {
-        return alpha != 1f || outline >= 0 || blur > 0f || obfuscated || cp >= 0 || shatter > 0f || emphasis != 0
+        return alpha != 1f || blend != 1f || outline >= 0 || blur > 0f || obfuscated || cp >= 0 || cp2 >= 0
+                || shatter > 0f || emphasis != 0
                 || (lines && (underline != 0 || strike != 0));
     }
 }

@@ -2,11 +2,20 @@
 
 Versioning: bug fixes +0.0.1, new features +0.1.
 
+## 0.10.0
+- Added: `smooth=` for `shuffle` and `swap`. The change cross-fades instead of switching instantly.
+- Added: `fall=` for `shatter`. The pieces fall; with `fade=1` and `back=0` they fall away and fade out.
+- Added: `shatter` now scatters and returns with Modern UI too (it falls back to a fade if that does not work).
+- Added: `link=` text can be clicked on any screen, not only in chat.
+- Added: **Keys** tab in the demo screen, listing the keys that work without effects.
+- Changed: the demo screen's Editor tab shows every preset below the input, with mouse wheel scrolling.
+- Fixed: dotted underline / strikethrough looked misaligned when the text has a shadow.
+
 ## 0.9.0
 - Added: new effects `flip` (3D turn), `scramble` (random characters), `shuffle`, `swap` (change the shown text), `fadein` / `fadeout`, `blink`, `fly` (move out of the text box), `shatter`, `obfuscate`, `outline` (outline colour change) and `wait`.
 - Added: `opacity`, `outline`, `blur`, `sup` / `sub`, `emphasis` (dots), `underline` / `strike` styles (`double` / `dashed` / `dotted`) and `link`.
 - Added: demo screen presets for the new features.
-- Note: with Modern UI, `shatter` is shown as a fade and line styles as solid lines.
+- Note: with Modern UI, line styles are shown as solid lines.
 
 ## 0.8.1
 - Fixed: glow-ink signs with Modern UI now have correct outlines on text with ruby, effects or size changes.

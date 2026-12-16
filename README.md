@@ -26,7 +26,7 @@ Put quotes around values that contain `,` `}` or spaces: `ruby="a,b"`. Commas in
 | sup / sub | `sup` `sub` | superscript / subscript |
 | emphasis | `emphasis=dot` `emphasis=circle` | emphasis dots (below the text when ruby is used) |
 | underline / strike | `underline=double` `strike=dashed` | `double` `dashed` `dotted` (plain `underline` is a solid line) |
-| link | `link="https://example.com"` | clickable link (http / https only) |
+| link | `link="https://example.com"` | clickable link (http / https only). Click to open, in chat and on any screen |
 | fx | `fx=wave` / `fx="fade(from=none,to=red,time=1) wave"` | see Effects |
 | cooldown, stagger, delay, repeat | `cooldown=10~20` | timing of effects |
 
@@ -53,18 +53,20 @@ Play in order with a space (or `>`), or at the same time with `+`: `fx="fade(fro
 | flip | axis=y\|x, speed, turns, dir, ease |
 | obfuscate | (obfuscated look only while it plays) |
 | scramble | speed, pool=auto\|latin\|digit\|kana\|kanji, reveal |
-| shuffle | interval |
-| swap | to=text |
+| shuffle | interval, smooth |
+| swap | to=text, smooth |
 | fadein / fadeout | from, to, time |
 | blink | speed, duty, min, phase, smooth |
 | fly | dx, dy, fade, ease |
-| shatter | spread, grid, fade, hold, back |
+| shatter | spread, grid, fade, fall, hold, back |
 | outline | from, to (colour / none), time |
 | wait | time |
 
 Notes:
 - `swap` shows the new text in the same slots as the original, so keep the length similar. `,` `(` `)` `=` cannot be used in the text.
 - `shuffle` works on up to 64 characters per group.
+- `smooth=0.4` on `shuffle` / `swap` cross-fades the change instead of switching instantly.
+- `shatter(fall=250,fade=1,back=0)` makes the pieces fall away and fade out.
 - `flip` squashes the text instead of mirroring it.
 
 ### Named styles (`metadata_key`)
@@ -101,7 +103,7 @@ Markup inside lang values (`"key": "{{text}fx=wave}"`) also works.
 ## Commands
 
 - `/textmeta preview <markup>`, `/textmeta say <markup>` (op)
-- `/textmetademo` (client_side): **Editor** for free input, **Effects** to preview every effect (including those from other mods), **Styles** to check resource pack styles
+- `/textmetademo` (client_side): **Editor** for free input (every preset is shown below, scroll with the mouse wheel), **Effects** to preview every effect (including those from other mods), **Keys** for the keys that work without effects, **Styles** to check resource pack styles
 
 ## API
 
@@ -115,7 +117,7 @@ TextEffects.register(new ResourceLocation("mymod", "bounce"), params -> new MyEf
 ## Compatibility & performance
 
 - Light on performance: normal text is not slowed down.
-- Modern UI: supported, including text with a background color and glow-ink sign outlines. Kerning between an animated character and its neighbors is not applied. With Modern UI, `shatter` is shown as a fade and `double` / `dashed` / `dotted` lines are shown as solid lines.
+- Modern UI: supported, including text with a background color and glow-ink sign outlines. Kerning between an animated character and its neighbors is not applied. With Modern UI, `double` / `dashed` / `dotted` lines are shown as solid lines, and `shatter` is shown as a fade if the text cannot be split into pieces.
 - If another mod conflicts, the game does not crash. Only color, format and font keep working.
 - Known limitations: size does not change layout (tooltip width, line wrapping). Underline and strikethrough do not follow rotation or scaling. Ruby does not change line height (use the "Line Spacing" option for chat).
 

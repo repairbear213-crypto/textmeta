@@ -64,7 +64,7 @@ public final class TextMeta {
         opacity = b.opacity; outline = b.outline; blur = b.blur; script = b.script; emphasis = b.emphasis;
         underlineStyle = b.underlineStyle; strikeStyle = b.strikeStyle; link = b.link;
         statics = opacity != 1f || outline >= 0 || blur > 0f || script != 0 || emphasis != 0
-                || underlineStyle != 0 || strikeStyle != 0;
+                || underlineStyle != 0 || strikeStyle != 0 || link != null;
         cooldownMin = b.cdMin; cooldownMax = Math.max(b.cdMin, b.cdMax);
         stagger = b.stagger; delay = b.delay; repeat = b.repeat;
         extras = b.extras.isEmpty() ? Map.of() : Collections.unmodifiableMap(new TreeMap<>(b.extras));

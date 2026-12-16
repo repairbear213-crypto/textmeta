@@ -23,13 +23,14 @@ import java.util.Map;
  *  - Editor : 任意のマークアップを入力してリアルタイムに確認
  *  - Effects: 使用できる演出キー(fx=)の一覧とプレビュー。他Modが TextEffects.register で追加した演出も自動で載る
  *             名前/説明は  textmeta.effect.<名前空間>.<パス>.name / .desc  (パス中の / は . に置換) で翻訳できる
+ *  - Keys   : 演出を使わない静的な記法(色・サイズ・ルビ・不透明度・縁取り・傍点・線の種類・リンクなど)の一覧とプレビュー
  *  - Styles : リソースパックで定義された metadata_key / 翻訳キー定義の一覧とプレビュー
  *
  * 注意: 翻訳の値には「{{」を書かない(Component として描画するとマークアップとして解釈されるため)。
  *       書式の例(中括弧を含む文字列)は、翻訳せずに String として描画する。
  */
 public final class DemoScreen extends Screen {
-    private enum Tab { EDITOR, EFFECTS, STYLES }
+    private enum Tab { EDITOR, EFFECTS, KEYS, STYLES }
 
     /** name は title の右に色付きで描く(空なら省略)。header は見出し。 */
     private record Entry(String title, String name, String line2, String line3, Component preview, boolean header) {
@@ -60,13 +61,34 @@ public final class DemoScreen extends Screen {
             {"Decor", "{{Outline}outline=red,bold} {{Blur}blur=0.8,color=aqua} H{{2}sub}O x{{2}sup} {{重要}emphasis=dot} {{double}underline=double} {{dashed}underline=dashed} {{dotted}strike=dotted} {{link}link=\"https://example.com\"} {{50%}opacity=0.5}"},
     };
 
+    /** Keys タブの項目: {id(翻訳キー), 書式, 値の補足, プレビューのマークアップ}。名前と説明は textmeta.demo.key.<id>.name / .desc。 */
+    private static final String[][] KEYS = {
+            {"color", "color=red   color=#FF8800", "", "{{Sample あいう}color=gold}"},
+            {"size", "size=1.5", "0.25 - 4 (multiplied when nested)", "{{Sample あいう}size=1.5}"},
+            {"font", "font=minecraft:alt", "", "{{Sample あいう}font=minecraft:alt}"},
+            {"format", "bold  italic  underline  strike  obfuscated", "format=bold|italic also works", "{{Sample あいう}bold,italic}"},
+            {"ruby", "ruby=かんじ   ruby_size=0.8", "", "{{漢字}ruby=かんじ}"},
+            {"opacity", "opacity=0.5", "0 - 1", "{{Sample あいう}opacity=0.5}"},
+            {"outline", "outline=red", "colour name or #RRGGBB", "{{Sample あいう}outline=red}"},
+            {"blur", "blur=0.8", "0 - 1", "{{Sample あいう}blur=0.8}"},
+            {"script", "sup   sub", "", "x{{2}sup}   H{{2}sub}O"},
+            {"emphasis", "emphasis=dot   emphasis=circle", "", "{{重要}emphasis=dot} {{重要}emphasis=circle}"},
+            {"underline", "underline=double|dashed|dotted", "underline alone is a solid line", "{{double}underline=double} {{dashed}underline=dashed} {{dotted}underline=dotted}"},
+            {"strike", "strike=double|dashed|dotted", "strike alone is a solid line", "{{double}strike=double} {{dashed}strike=dashed} {{dotted}strike=dotted}"},
+            {"link", "link=\"https://example.com\"", "http / https only", "{{link}link=\"https://example.com\"}"},
+            {"fx", "fx=wave   fx=\"fade(...) spin(...)\"", "see the Effects tab", "{{Sample あいう}fx=wave}"},
+            {"timing", "cooldown=1~2   stagger=0.1   delay=1   repeat=3", "seconds, used together with fx", "{{Sample あいう}fx=wave,cooldown=1~2,stagger=0.1}"},
+            {"metadata_key", "metadata_key=NAME", "see the Styles tab", null},
+    };
+
     private static Tab lastTab = Tab.EDITOR;
     private static String lastText = COMBO;
 
     private final Tab tab;
     private EditBox input;
     private Component preview = Component.empty();
-    private final List<Component> samples = new ArrayList<>();
+    private final List<Component> samples = new ArrayList<>();   // 全プリセットの常時プレビュー(PRESETS と同じ順)
+    private float editorScroll;
     private final List<Entry> entries = new ArrayList<>();
     private int editorBottom;
     private float scroll;
@@ -87,6 +109,7 @@ public final class DemoScreen extends Screen {
             String key = switch (t) {
                 case EDITOR -> "textmeta.demo.tab.editor";
                 case EFFECTS -> "textmeta.demo.tab.effects";
+                case KEYS -> "textmeta.demo.tab.keys";
                 case STYLES -> "textmeta.demo.tab.styles";
             };
             int w = Math.max(70, font.width(I18n.get(key)) + 16);
@@ -99,6 +122,7 @@ public final class DemoScreen extends Screen {
         switch (tab) {
             case EDITOR -> initEditor();
             case EFFECTS -> buildEffects();
+            case KEYS -> buildKeys();
             case STYLES -> buildStyles();
         }
     }
@@ -125,18 +149,24 @@ public final class DemoScreen extends Screen {
         if (x + w > width - 20) { x = 20; y += 22; }
         addRenderableWidget(Button.builder(Component.literal(restart), b -> restart()).bounds(x, y, w, 20).build());
         editorBottom = y + 20 + 14;
+        rebuildSamples();
         update(input.getValue());
     }
 
     private void update(String text) {
         lastText = text;
         preview = TextMetaApi.parse(text);
+    }
+
+    /** プリセットすべてのプレビューを作る(入力のたびではなく、開いたときと再スタートのときだけ)。 */
+    private void rebuildSamples() {
         samples.clear();
         for (String[] p : PRESETS) samples.add(TextMetaApi.parse(p[1]));
     }
 
     private void restart() {
         TextMetaCodec.clearCache(); // 演出の再生位置を初期化(新しいインスタンスで先頭から再生)
+        rebuildSamples();
         update(input.getValue());
     }
 
@@ -166,6 +196,17 @@ public final class DemoScreen extends Screen {
 
             Component pv = TextMetaApi.parse("{{Sample あいう}fx=\"" + sample + "\",cooldown=1~2}");
             entries.add(new Entry("fx=" + key, name, desc, params, pv, false));
+        }
+    }
+
+    private void buildKeys() {
+        entries.clear();
+        entries.add(new Entry(I18n.get("textmeta.demo.keys.header"), "", "", "", null, true));
+        for (String[] k : KEYS) {
+            String nameKey = "textmeta.demo.key." + k[0] + ".name", descKey = "textmeta.demo.key." + k[0] + ".desc";
+            String name = I18n.exists(nameKey) ? I18n.get(nameKey) : "";
+            String desc = I18n.exists(descKey) ? I18n.get(descKey) : "";
+            entries.add(new Entry(k[1], name, desc, k[2], k[3] == null ? null : TextMetaApi.parse(k[3]), false));
         }
     }
 
@@ -216,12 +257,34 @@ public final class DemoScreen extends Screen {
 
         g.drawString(font, preview, 20, top + 34, 0xFFFFFF);
 
-        int y = top + 62;
-        for (Component c : samples) {
-            if (y > height - 14) break;
-            g.drawString(font, c, 20, y, 0xFFFFFF);
+        // 全プリセットの常時プレビュー(多い場合はマウスホイールでスクロール)
+        int y0 = top + 62, bottom = height - 6;
+        int labelW = 0;
+        for (String[] p : PRESETS) labelW = Math.max(labelW, font.width(p[0]));
+        labelW += 10;
+        editorScroll = Mth.clamp(editorScroll, 0f, editorMaxScroll());
+        g.enableScissor(0, y0, width, bottom);
+        float y = y0 - editorScroll;
+        for (int i = 0; i < samples.size(); i++) {
+            if (y + 20 >= y0 && y <= bottom) {
+                int iy = (int) y;
+                g.drawString(font, PRESETS[i][0], 20, iy, 0x777777);
+                g.drawString(font, samples.get(i), 20 + labelW, iy, 0xFFFFFF);
+            }
             y += 20;
         }
+        g.disableScissor();
+        float max = editorMaxScroll();
+        if (max > 0f) {
+            int trackH = bottom - y0;
+            int barH = Math.max(12, (int) (trackH * (trackH / (trackH + max))));
+            int barY = y0 + (int) ((trackH - barH) * (editorScroll / max));
+            g.fill(width - 8, barY, width - 5, barY + barH, 0x99FFFFFF);
+        }
+    }
+
+    private float editorMaxScroll() {
+        return Math.max(0f, samples.size() * 20f - Math.max(0, height - 6 - (editorBottom + 62)));
     }
 
     private int listTop() { return 44; }
@@ -236,7 +299,11 @@ public final class DemoScreen extends Screen {
     private float maxScroll() { return Math.max(0f, totalHeight() - (listBottom() - listTop())); }
 
     private void renderList(GuiGraphics g) {
-        String desc = I18n.get(tab == Tab.EFFECTS ? "textmeta.demo.effects.guide" : "textmeta.demo.styles.guide");
+        String desc = I18n.get(switch (tab) {
+            case EFFECTS -> "textmeta.demo.effects.guide";
+            case KEYS -> "textmeta.demo.keys.guide";
+            default -> "textmeta.demo.styles.guide";
+        });
         g.drawString(font, font.plainSubstrByWidth(desc, width - 40), 20, 30, 0x999999);
 
         int top = listTop(), bottom = listBottom();
@@ -279,6 +346,10 @@ public final class DemoScreen extends Screen {
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (tab != Tab.EDITOR) {
             scroll = Mth.clamp(scroll - (float) delta * 20f, 0f, maxScroll());
+            return true;
+        }
+        if (editorMaxScroll() > 0f) {
+            editorScroll = Mth.clamp(editorScroll - (float) delta * 20f, 0f, editorMaxScroll());
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, delta);

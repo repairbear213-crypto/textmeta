@@ -4,6 +4,7 @@ import com.repair.textmeta.api.TextMeta;
 import com.repair.textmeta.api.TextMetaApi;
 import com.repair.textmeta.api.effect.GlyphState;
 import com.repair.textmeta.api.effect.Timeline;
+import com.mojang.logging.LogUtils;
 import com.repair.textmeta.config.ClientConfig;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -15,6 +16,7 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.util.FormattedCharSequence;
 import org.joml.Matrix4f;
+import org.slf4j.Logger;
 
 /**
  * Mixin から呼ばれる描画補助(Mixinクラスには static メンバを置けないためここに集約)。
@@ -23,6 +25,7 @@ import org.joml.Matrix4f;
 public final class GlyphHooks {
     private static final Matrix4f SAVED = new Matrix4f();
     private static final Matrix4f SHEAR = new Matrix4f();
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final Matrix4f RUBY = new Matrix4f();
     private static final Matrix4f EMPH = new Matrix4f();
     private static final GlyphState STATE = new GlyphState();
@@ -129,6 +132,7 @@ public final class GlyphHooks {
         if (m.emphasis() != 0) st.emphasis = m.emphasis();
         if (m.underlineStyle() != 0) st.underline = m.underlineStyle();
         if (m.strikeStyle() != 0) st.strike = m.strikeStyle();
+        if (m.link() != null) st.link = true;
     }
 
     public static float advance(int cp, Style style) {
@@ -205,13 +209,28 @@ public final class GlyphHooks {
         return EMPH.set(pose).translate(px, py, 0f).scale(sc, sc, 1f);
     }
 
-    /** 文字を細かい破片に分けて、散らして描く(vanilla 描画のみ)。amount と散らばり方は st に従う。 */
-    public static void drawShatter(Font font, FormattedCharSequence glyph, float x, float y, int argb, Matrix4f pose,
-                                   MultiBufferSource buf, Font.DisplayMode mode, int light, GlyphState st) {
+    private static boolean shatterDisabled;
+
+    /** 破片への分割描画が使えるか(一度でも失敗したら、以後は使わない)。 */
+    public static boolean shatterUsable() { return !shatterDisabled; }
+
+    /**
+     * 文字を細かい破片に分けて、散らして描く。amount と散らばり方は st に従う。
+     * 文字の描画側が想定外の頂点の渡し方をする場合(他の mod の文字描画など)に備え、例外が出たら以後は無効にして false を返す。
+     * @return 描けたら true。false のときは何も描かれていないので、呼び出し側が通常の描画で代用する
+     */
+    public static boolean drawShatter(Font font, FormattedCharSequence glyph, float x, float y, int argb, Matrix4f pose,
+                                      MultiBufferSource buf, Font.DisplayMode mode, int light, GlyphState st) {
+        if (shatterDisabled) return false;
         ShatterBuffer sb = ShatterBuffer.SHARED;
         sb.begin(buf, pose, st);
         try {
             font.drawInBatch(glyph, x, y, argb, false, pose, sb, mode, 0, light);
+            return true;
+        } catch (RuntimeException e) {
+            shatterDisabled = true;
+            LOGGER.warn("TextMeta: shatter is not supported by the current text renderer; falling back to a plain fade", e);
+            return false;
         } finally {
             sb.end();
         }

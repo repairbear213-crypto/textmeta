@@ -6,9 +6,11 @@ import com.repair.textmeta.config.ClientConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.client.event.RegisterClientCommandsEvent;
+import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -36,6 +38,24 @@ public final class ClientForgeEvents {
         Component m = e.getMessage();
         Component t = TextMetaApi.transform(m);
         if (t != m) e.setMessage(t);
+    }
+
+    /** 画面の描画中に描かれた link= の文字の位置を、クリック判定のために覚える(描画のたびに作り直す)。 */
+    @SubscribeEvent
+    public static void onScreenRenderPre(ScreenEvent.Render.Pre e) { LinkHits.begin(); }
+
+    @SubscribeEvent
+    public static void onScreenRenderPost(ScreenEvent.Render.Post e) { LinkHits.end(); }
+
+    /**
+     * 画面上の link= の文字を左クリックしたら、vanilla のチャットのリンクと同じ手順(確認画面つき。「チャットのリンク」の設定にも従う)で開く。
+     * チャット欄の文字は HUD として描かれるので対象外で、vanilla がそのまま処理する(二重に開くことはない)。
+     */
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onScreenClick(ScreenEvent.MouseButtonPressed.Pre e) {
+        if (e.getButton() != 0) return;
+        Style s = LinkHits.find(e.getMouseX(), e.getMouseY());
+        if (s != null && e.getScreen().handleComponentClicked(s)) e.setCanceled(true);
     }
 
     /** ツールチップ: マークアップを解釈し、ルビ付きの行の前に空行を入れて前の行との重なりを防ぐ。 */

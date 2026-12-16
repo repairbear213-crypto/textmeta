@@ -22,7 +22,7 @@ final class ShatterBuffer implements MultiBufferSource, VertexConsumer {
     private MultiBufferSource source;
     private VertexConsumer out;
     private float m00, m01, m10, m11;
-    private float amount, spread, fade;
+    private float amount, spread, fade, fall;
     private int grid, seed;
 
     private final float[] px = new float[4], py = new float[4], pz = new float[4], pu = new float[4], pv = new float[4];
@@ -36,7 +36,7 @@ final class ShatterBuffer implements MultiBufferSource, VertexConsumer {
         this.out = null;
         this.n = 0;
         m00 = pose.m00(); m01 = pose.m01(); m10 = pose.m10(); m11 = pose.m11();
-        amount = st.shatter; spread = st.shatterSpread; fade = st.shatterFade;
+        amount = st.shatter; spread = st.shatterSpread; fade = st.shatterFade; fall = st.shatterFall;
         grid = Math.max(2, Math.min(10, st.shatterGrid)); seed = st.shatterSeed;
     }
 
@@ -94,6 +94,8 @@ final class ShatterBuffer implements MultiBufferSource, VertexConsumer {
                 float ang = (h & 0xFFFF) * (TAU / 65536f);
                 float dist = spread * amount * (0.35f + 0.65f * (((h >>> 16) & 0xFF) / 255f));
                 float lx = (float) Math.cos(ang) * dist, ly = (float) Math.sin(ang) * dist;
+                // 落下: 時間とともに加速して下へ(破片ごとに少し速さを変える)
+                if (fall > 0f) ly += fall * amount * amount * (0.7f + 0.6f * (((h >>> 24) & 0xFF) / 255f));
                 float ox = m00 * lx + m10 * ly, oy = m01 * lx + m11 * ly;
                 int al = fade > 0f ? (int) (alpha0 * (1f - fade * amount)) : alpha0;
                 if (al <= 0) continue;

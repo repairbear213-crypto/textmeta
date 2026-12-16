@@ -42,9 +42,9 @@ final class BuiltinEffects {
         reg("scramble", Scramble::new, "Characters change one after another / 文字が次々にランダムな文字へ変わる",
                 "speed(changes/s)=12 pool=auto|latin|digit|kana|kanji reveal(sec per glyph) time", "scramble(reveal=0.15,time=2)");
         reg("shuffle", Shuffle::new, "Characters swap places at intervals / 文字の並びが一定間隔でシャッフルされる",
-                "interval(sec)=1 time", "shuffle(interval=0.8)");
+                "interval(sec)=1 smooth(sec)=0 time", "shuffle(interval=1,smooth=0.4)");
         reg("swap", Swap::new, "Change the displayed text (keep the length) / 表示する文字を入れ替える(文字数は同じ程度に)",
-                "to=text (no , ( ) =) time", "swap(to=World,time=1.5)");
+                "to=text (no , ( ) =) smooth(sec)=0 time", "swap(to=World,smooth=0.5,time=1.5)");
         reg("fadein", p -> new Alpha(p, 0f, 1f), "Fade in (opacity) / だんだん現れる(不透明度)",
                 "from=0 to=1 time=1", "fadein(time=1)");
         reg("fadeout", p -> new Alpha(p, 1f, 0f), "Fade out (opacity, stays hidden) / だんだん消える(終了後は消えたまま)",
@@ -54,7 +54,7 @@ final class BuiltinEffects {
         reg("fly", Fly::new, "Move away from the text, even off the screen / 文字の枠を飛び出して動く",
                 "dx(px)=80 dy(px)=0 fade=0..1 ease=smooth|in|out|linear time=1.5", "fly(dx=60,dy=-20,fade=1,time=1.5)");
         reg("shatter", Shatter::new, "Break into pieces, scatter, then come back / 細かく分裂して散らばり、元に戻る",
-                "spread(px)=60 grid=6 fade=0..1 hold=0.2 back=1|0 time=2", "shatter(time=2.5)");
+                "spread(px)=60 grid=6 fade=0..1 fall(px)=0 hold=0.2 back=1|0 time=2", "shatter(time=2.5)");
         reg("outline", OutlineFx::new, "Outline colour change / 縁取りの色の変化",
                 "from=none|color to=none|color time=1", "outline(from=none,to=red,time=1)");
         reg("wait", p -> new Wait(), "Do nothing for a while (use between steps) / 何もしない(演出の間に挟む)",
@@ -132,20 +132,21 @@ final class BuiltinEffects {
         }
     }
 
-    /** 一定間隔で、文字の並びを入れ替える。位置が変わるのではなく、各位置に表示する文字が入れ替わる。 */
+    /**
+     * 一定間隔で、文字の並びを入れ替える。位置が変わるのではなく、各位置に表示する文字が入れ替わる。
+     * smooth(秒)を指定すると、入れ替わる瞬間に、前の文字が薄れて新しい文字が現れる(クロスフェード)。
+     */
     private static final class Shuffle implements TextEffect {
-        private final double interval;
-        Shuffle(EffectParams p) { interval = Math.max(0.1, p.num("interval", 1f)); }
+        private final double interval; private final float smooth;
+        Shuffle(EffectParams p) {
+            interval = Math.max(0.1, p.num("interval", 1f));
+            smooth = Mth.clamp(p.num("smooth", 0f), 0f, (float) interval);
+        }
         private static int gcd(int a, int b) { while (b != 0) { int r = a % b; a = b; b = r; } return a; }
-        @Override public void apply(GlyphState o, int g, double t, double d) {
-            String base = o.layerBase;
-            if (base == null) return;
-            int n = base.codePointCount(0, base.length());
-            if (n < 2 || g < 0 || g >= n) return;
-            long bucket = (long) (t / interval);
-            if (bucket <= 0) return;                                          // 最初の間隔は元の並び
-            // 行の途中で折り返された等で本文とずれている場合は触らない
-            if (base.codePointAt(base.offsetByCodePoints(0, g)) != o.origCp) return;
+
+        /** bucket 回目の並びで g 番目に表示する文字。0 回目(以前)は元の並び。 */
+        private static int at(String base, int n, int g, long bucket, int own) {
+            if (bucket <= 0) return own;
             int h = hash((int) bucket, n) & 0x7FFFFFFF;
             int a = 1;
             for (int k = 0; k < 8; k++) {
@@ -155,25 +156,60 @@ final class BuiltinEffects {
             int b = (h >>> 11) % n;
             if (a == 1 && b == 0) b = 1 + (h % (n - 1));
             int src = (int) (((long) a * g + b) % n);
-            int cp = base.codePointAt(base.offsetByCodePoints(0, src));
-            if (cp != o.origCp) o.cp = cp;
+            return base.codePointAt(base.offsetByCodePoints(0, src));
+        }
+
+        @Override public void apply(GlyphState o, int g, double t, double d) {
+            String base = o.layerBase;
+            if (base == null) return;
+            int n = base.codePointCount(0, base.length());
+            if (n < 2 || g < 0 || g >= n) return;
+            long bucket = (long) (t / interval);
+            if (bucket <= 0) return;                                          // 最初の間隔は元の並び
+            int own = o.origCp;
+            // 行の途中で折り返された等で本文とずれている場合は触らない
+            if (base.codePointAt(base.offsetByCodePoints(0, g)) != own) return;
+            int cur = at(base, n, g, bucket, own);
+            if (smooth > 0f) {
+                double into = t - bucket * interval;
+                if (into < smooth) {
+                    int prev = at(base, n, g, bucket - 1, own);
+                    if (prev != cur) {
+                        o.cp = cur; o.cp2 = prev; o.blend = Easing.smooth((float) (into / smooth));
+                        return;
+                    }
+                }
+            }
+            if (cur != own) o.cp = cur;
         }
     }
 
-    /** 表示する文字を入れ替える(終了後も入れ替わったまま)。n 番目の文字に to の n 番目の文字を表示する。足りない分は空白。 */
+    /**
+     * 表示する文字を入れ替える(終了後も入れ替わったまま)。n 番目の文字に to の n 番目の文字を表示する。足りない分は空白。
+     * smooth(秒)を指定すると、入れ替わる瞬間に、前の文字が薄れて新しい文字が現れる(クロスフェード)。
+     */
     private static final class Swap implements TextEffect {
-        private final int[] to;
+        private final int[] to; private final float smooth;
         Swap(EffectParams p) {
             String s = p.raw("to", null);
             to = s == null ? null : s.codePoints().limit(64).toArray();
+            smooth = Mth.clamp(p.num("smooth", 0f), 0f, 10f);
         }
         @Override public double defaultDuration() { return 1.0; }
-        private void put(GlyphState o, int g) {
+        private int next(int g) { return g < to.length ? to[g] : 32; }
+        @Override public void apply(GlyphState o, int g, double t, double d) {
             if (to == null || g < 0) return;
-            o.cp = g < to.length ? to[g] : 32;
+            int nw = next(g);
+            int old = o.cp >= 0 ? o.cp : o.origCp;      // 直前の swap で入れ替わっていれば、その文字から切り替える
+            if (smooth > 0f && t < smooth && nw != old) {
+                o.cp = nw; o.cp2 = old; o.blend = Easing.smooth((float) (t / smooth));
+            } else {
+                o.cp = nw;
+            }
         }
-        @Override public void apply(GlyphState o, int g, double t, double d) { put(o, g); }
-        @Override public void applyEnd(GlyphState o, int g, double d) { put(o, g); }
+        @Override public void applyEnd(GlyphState o, int g, double d) {
+            if (to != null && g >= 0) o.cp = next(g);
+        }
     }
 
     /** 不透明度の変化。fadein は 0→1、fadeout は 1→0(終了後は to のまま)。 */
@@ -239,11 +275,15 @@ final class BuiltinEffects {
         }
     }
 
-    /** 文字が細かい破片に分かれて散らばり、元に戻る。hold=散らばりきった状態で止まる割合。back=0 なら戻らない。 */
+    /**
+     * 文字が細かい破片に分かれて散らばり、元に戻る。hold=散らばりきった状態で止まる割合。back=0 なら戻らない。
+     * fall(px)を指定すると、破片が下へ落ちていく(fade=1, back=0 と組み合わせると、落ちながら消える)。
+     */
     private static final class Shatter implements TextEffect {
-        private final float spread, fade, hold; private final int grid; private final boolean back;
+        private final float spread, fade, fall, hold; private final int grid; private final boolean back;
         Shatter(EffectParams p) {
             spread = Mth.clamp(p.num("spread", 60f), 0f, 1000f);
+            fall = Mth.clamp(p.num("fall", 0f), 0f, 5000f);
             fade = Mth.clamp(p.num("fade", 0f), 0f, 1f);
             hold = Mth.clamp(p.num("hold", 0.2f), 0f, 0.8f);
             grid = Mth.clamp((int) p.num("grid", 6f), 2, 10);
@@ -253,7 +293,7 @@ final class BuiltinEffects {
         private void put(GlyphState o, int g, float amount) {
             if (amount <= 0f) return;
             o.shatter = Math.max(o.shatter, amount);
-            o.shatterSpread = spread; o.shatterFade = fade; o.shatterGrid = grid; o.shatterSeed = g * 31 + 7;
+            o.shatterSpread = spread; o.shatterFade = fade; o.shatterFall = fall; o.shatterGrid = grid; o.shatterSeed = g * 31 + 7;
         }
         @Override public void apply(GlyphState o, int g, double t, double d) {
             float x = (float) (d > 0 ? Math.min(1.0, t / d) : 1.0);

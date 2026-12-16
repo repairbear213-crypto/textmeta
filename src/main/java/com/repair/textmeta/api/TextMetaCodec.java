@@ -46,6 +46,7 @@ public final class TextMetaCodec {
         if (m.emphasis() != 0) sb.append("em=").append(m.emphasis()).append(';');
         if (m.underlineStyle() != 0) sb.append("ul=").append(m.underlineStyle()).append(';');
         if (m.strikeStyle() != 0) sb.append("st=").append(m.strikeStyle()).append(';');
+        if (m.link() != null) { sb.append("link="); escape(sb, m.link()); sb.append(';'); }    // 画面上のクリック判定の目印(クリックの中身は Style の ClickEvent)
         if (m.styleKey() != null) { sb.append("style="); escape(sb, m.styleKey()); sb.append(';'); }
         if (m.fx() != null) { sb.append("fx="); escape(sb, m.fx()); sb.append(';'); }
         if (m.cooldownMin() > 0f || m.cooldownMax() > 0f) {
@@ -125,7 +126,7 @@ public final class TextMetaCodec {
         String k = entry.substring(0, eq), v = entry.substring(eq + 1);
         switch (k) {
             case "size", "ruby", "ruby_size", "style", "fx", "cooldown", "stagger", "delay", "repeat",
-                    "opacity", "outline", "blur" -> b.set(k, v);
+                    "opacity", "outline", "blur", "link" -> b.set(k, v);
             case "base" -> b.base(v);
             case "sc" -> { Integer i = parseInt(v); if (i != null) b.script(i); }
             case "em" -> { Integer i = parseInt(v); if (i != null) b.emphasis(i); }

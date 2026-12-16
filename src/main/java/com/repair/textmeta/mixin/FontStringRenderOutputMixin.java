@@ -3,19 +3,21 @@ package com.repair.textmeta.mixin;
 import com.repair.textmeta.api.TextMeta;
 import com.repair.textmeta.api.TextMetaCodec;
 import com.repair.textmeta.api.effect.GlyphState;
-import com.repair.textmeta.api.effect.Timeline;
 import com.repair.textmeta.client.GlyphHooks;
 import com.repair.textmeta.client.LayeredTextRenderer;
 import com.repair.textmeta.client.LayerRun;
-import com.repair.textmeta.config.ClientConfig;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.font.glyphs.BakedGlyph;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.FormattedCharSink;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -36,12 +38,13 @@ public abstract class FontStringRenderOutputMixin {
     @Shadow @Final private float r;
     @Shadow @Final private float g;
     @Shadow @Final private float b;
-    @Shadow @Final private float a;
+    @Shadow @Final @Mutable private float a;       // 不透明度の演出のため、文字ごとに一時的に書き換える(描画後に必ず戻す)
     @Shadow @Final private float dimFactor;
     @Shadow @Final private boolean dropShadow;
     @Shadow @Final MultiBufferSource bufferSource;
     @Shadow @Final private Font.DisplayMode mode;
     @Shadow @Final private int packedLightCoords;
+    @Shadow protected abstract void addEffect(BakedGlyph.Effect effect);
 
     @Unique private LayerRun[] textmeta$runs;     // 最初のカスタム文字まで null(通常文字には割り当てなし)
     @Unique private int textmeta$runN;
@@ -63,39 +66,117 @@ public abstract class FontStringRenderOutputMixin {
         if (stack == null) return;
         this.textmeta$index = idx + 1;
 
-        // レイヤごとの演出を同じ GlyphState に累積し、size は積を取る
-        float size = 1f;
-        GlyphState st = null;
-        for (TextMeta m : stack) {
-            size *= m.size();
-            Timeline tl = m.timeline();
-            if (tl != null && ClientConfig.animations) {
-                if (st == null) st = GlyphHooks.state(GlyphHooks.baseColor(style, this.r, this.g, this.b, this.dimFactor));
-                int k = GlyphHooks.indexOf(this.textmeta$runs, this.textmeta$runN, m);
-                GlyphHooks.evaluate(tl, st, k < 0 ? idx : idx - this.textmeta$runs[k].start);
-            }
-        }
+        // レイヤごとの静的な指定と演出を同じ GlyphState に累積し、size は積を取る
+        GlyphState st = GlyphHooks.eval(stack, this.textmeta$runs, this.textmeta$runN, idx, cp,
+                GlyphHooks.baseColor(style, this.r, this.g, this.b, this.dimFactor));
+        float size = st.layerSize;
         if (this.textmeta$runN > 0) GlyphHooks.updateRuns(this.textmeta$runs, this.textmeta$runN, stack, size);
 
-        boolean moved = size != 1f || (st != null && st.isTransforming());
-        boolean recolor = st != null && st.color >= 0;
-        if (!moved && !recolor) return;                              // ルビのみ等: vanilla に任せる
+        boolean moved = size != 1f || st.isTransforming();
+        boolean recolor = st.color >= 0;
+        boolean special = st.isSpecial(true);
+        if (!moved && !recolor && !special) return;                  // ルビのみ等: vanilla に任せる
 
-        float s = size * (st == null ? 1f : st.scale);
-        Style drawStyle = recolor ? style.withColor(TextColor.fromRgb(st.color)) : style;
+        float s = size * st.scale;
+        int dcp = st.cp >= 0 ? st.cp : cp;                           // 別の文字に差し替える演出(scramble / shuffle / swap)
+        boolean subst = dcp != cp;
+        float slot = GlyphHooks.advance(cp, style);                  // 元の文字が占める幅(差し替えても行の送りは変えない)
+        float adv = subst ? GlyphHooks.advance(dcp, style) : slot;
+        if (subst) { st.dx += (slot - adv) * s * 0.5f; moved = true; }   // 元の幅の中央に置く
+
         float x0 = this.x;
-        if (moved) GlyphHooks.begin(this.pose, st, s, x0, this.y, GlyphHooks.advance(cp, style));
+        float a0 = this.a;
+        float alpha = a0 * st.alpha;
+        boolean shadowPass = this.dropShadow;
+        if ((st.alpha != 1f && alpha < GlyphHooks.MIN_ALPHA) || (st.shatter > 0f && shadowPass)) {
+            this.x = x0 + slot * s;                                  // 見えない文字は描かず、送りだけ進める
+            cir.setReturnValue(true);
+            return;
+        }
 
-        boolean ok;
+        Style ds = style;
+        if (recolor) ds = ds.withColor(TextColor.fromRgb(st.color));
+        if (st.obfuscated) ds = ds.withObfuscated(true);
+        if (st.underline != 0) ds = ds.withUnderlined(false);       // 標準の線は、種類の違う線で置き換える
+        if (st.strike != 0) ds = ds.withStrikethrough(false);
+
+        boolean ok = true;
+        if (moved) GlyphHooks.begin(this.pose, st, s, x0, this.y, adv);
+        if (st.alpha != 1f) this.a = alpha;
         this.textmeta$busy = true;
         try {
-            ok = ((FormattedCharSink) (Object) this).accept(pos, drawStyle, cp);
+            boolean extras = !shadowPass && (st.outline >= 0 || st.blur > 0f || st.emphasis != 0 || st.shatter > 0f);
+            Font font = extras ? Minecraft.getInstance().font : null;
+            int rgb = extras ? GlyphHooks.baseColor(ds, this.r, this.g, this.b, this.dimFactor) : 0;
+            FormattedCharSequence one = null;
+            if (extras && (st.outline >= 0 || st.blur > 0f || st.shatter > 0f)) {
+                one = FormattedCharSequence.codepoint(dcp, ds.withInsertion(null));
+                if (st.outline >= 0 || st.blur > 0f) {
+                    GlyphHooks.drawHalo(font, one, x0, this.y, this.pose, this.bufferSource, this.mode,
+                            this.packedLightCoords, rgb, alpha, st);
+                }
+            }
+            if (st.shatter > 0f) {
+                int argb = (GlyphHooks.alphaByte(alpha) << 24) | (rgb & 0xFFFFFF);
+                GlyphHooks.drawShatter(font, one, x0, this.y, argb, this.pose, this.bufferSource, this.mode,
+                        this.packedLightCoords, st);
+            } else {
+                ok = ((FormattedCharSink) (Object) this).accept(pos, ds, dcp);
+            }
+            if (extras && st.emphasis != 0) {
+                FormattedCharSequence dot = GlyphHooks.emphasisGlyph(st.emphasis, ds);
+                Matrix4f dm = GlyphHooks.emphasisPose(font, dot, st.emphasis, st.emphasisBelow, this.pose, x0, this.y, slot);
+                font.drawInBatch(dot, 0f, 0f, (GlyphHooks.alphaByte(alpha) << 24) | (rgb & 0xFFFFFF), false, dm,
+                        this.bufferSource, this.mode, 0, this.packedLightCoords);
+            }
+            if (st.underline != 0 || st.strike != 0) this.textmeta$lines(ds, st, x0, slot * s, s);
         } finally {
             this.textmeta$busy = false;
+            this.a = a0;
             if (moved) GlyphHooks.end(this.pose);
         }
-        if (moved && s != 1f) this.x = x0 + (this.x - x0) * s;       // 拡大した分だけ送り幅を広げる
+        if (subst || st.shatter > 0f) this.x = x0 + slot * s;
+        else if (moved && s != 1f) this.x = x0 + (this.x - x0) * s;  // 拡大した分だけ送り幅を広げる
         cir.setReturnValue(ok);
+    }
+
+    /** 下線/取り消し線の種類(二重線・破線・点線)。vanilla の線と同じ仕組み(addEffect)で、文字の位置のずれには追従する(回転・拡大には追従しない)。 */
+    @Unique
+    private void textmeta$lines(Style ds, GlyphState st, float x0, float width, float s) {
+        float f7 = this.dropShadow ? 1f : 0f;
+        float cr = this.r, cg = this.g, cb = this.b;
+        TextColor tc = ds.getColor();
+        if (tc != null) {
+            int c = tc.getValue();
+            cr = ((c >> 16) & 255) / 255f * this.dimFactor;
+            cg = ((c >> 8) & 255) / 255f * this.dimFactor;
+            cb = (c & 255) / 255f * this.dimFactor;
+        }
+        float xs = x0 + st.dx + f7 - 1f, xe = x0 + st.dx + f7 + width;
+        float yb = this.y + st.dy + f7;
+        if (st.underline != 0) this.textmeta$pattern(st.underline, xs, xe, yb + 8f, s, cr, cg, cb);
+        if (st.strike != 0) this.textmeta$pattern(st.strike, xs, xe, yb + (st.strike == TextMeta.LINE_DOUBLE ? 2.5f : 3.5f), s, cr, cg, cb);
+    }
+
+    @Unique
+    private void textmeta$pattern(int kind, float xs, float xe, float top, float th, float cr, float cg, float cb) {
+        if (kind == TextMeta.LINE_DOUBLE) {
+            this.textmeta$rect(xs, xe, top, th, cr, cg, cb);
+            this.textmeta$rect(xs, xe, top + 2f * th, th, cr, cg, cb);
+            return;
+        }
+        float period = kind == TextMeta.LINE_DASHED ? 4f : 2f;
+        float on = kind == TextMeta.LINE_DASHED ? 3f : 1f;
+        int guard = 0;
+        for (float c = (float) Math.floor(xs / period) * period; c < xe && guard++ < 64; c += period) {
+            float a = Math.max(c, xs), b = Math.min(c + on, xe);
+            if (b > a) this.textmeta$rect(a, b, top, th, cr, cg, cb);
+        }
+    }
+
+    @Unique
+    private void textmeta$rect(float x0, float x1, float top, float th, float cr, float cg, float cb) {
+        this.addEffect(new BakedGlyph.Effect(x0, top + th, x1, top, 0.01f, cr, cg, cb, this.a));
     }
 
     @Inject(method = "finish(IF)F", at = @At("HEAD"))

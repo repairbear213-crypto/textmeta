@@ -2,6 +2,12 @@
 
 Versioning: bug fixes +0.0.1, new features +0.1.
 
+## 0.9.0
+- Added: new effects `flip` (3D turn), `scramble` (random characters), `shuffle`, `swap` (change the shown text), `fadein` / `fadeout`, `blink`, `fly` (move out of the text box), `shatter`, `obfuscate`, `outline` (outline colour change) and `wait`.
+- Added: `opacity`, `outline`, `blur`, `sup` / `sub`, `emphasis` (dots), `underline` / `strike` styles (`double` / `dashed` / `dotted`) and `link`.
+- Added: demo screen presets for the new features.
+- Note: with Modern UI, `shatter` is shown as a fade and line styles as solid lines.
+
 ## 0.8.1
 - Fixed: glow-ink signs with Modern UI now have correct outlines on text with ruby, effects or size changes.
 

@@ -29,6 +29,20 @@ public final class EffectParams {
         return v == null ? def : v.trim().toLowerCase(Locale.ROOT);
     }
 
+    /** 大文字小文字を変えない文字列(表示する文章など)。 */
+    @Nullable
+    public String raw(String key, @Nullable String def) {
+        String v = map.get(key);
+        return v == null ? def : v.trim();
+    }
+
+    /** 真偽。"0" "false" "no" "off" が偽、それ以外(値あり)は真。 */
+    public boolean flag(String key, boolean def) {
+        String v = str(key, null);
+        if (v == null) return def;
+        return !(v.equals("0") || v.equals("false") || v.equals("no") || v.equals("off"));
+    }
+
     /** 色。"none" は -1(元の色)。解釈できなければ def。 */
     public int color(String key, int def) {
         String v = str(key, null);

@@ -1,6 +1,9 @@
 package com.repair.textmeta.api;
 
 import com.repair.textmeta.api.effect.Timeline;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.ResourceLocation;
@@ -21,6 +24,12 @@ import java.util.regex.Pattern;
  */
 public final class TextMeta {
     public static final int BOLD = 1, ITALIC = 2, UNDERLINE = 4, STRIKETHROUGH = 8, OBFUSCATED = 16;
+    /** script: 上付き / 下付き。emphasis: 傍点の種類。線の種類: 二重線 / 破線 / 点線。 */
+    public static final int SUPERSCRIPT = 1, SUBSCRIPT = 2;
+    public static final int EMPHASIS_DOT = 1, EMPHASIS_CIRCLE = 2;
+    public static final int LINE_DOUBLE = 1, LINE_DASHED = 2, LINE_DOTTED = 3;
+    public static final int MAX_LINK_LENGTH = 256;
+    private static final int LINK_COLOR = 0x5555FF;
     public static final float MIN_SIZE = 0.25f, MAX_SIZE = 4f;
     public static final int MAX_RUBY_LENGTH = 64, MAX_EXTRAS = 8, MAX_VALUE_LENGTH = 64, MAX_FX_LENGTH = 400;
     public static final TextMeta EMPTY = new Builder().build();
@@ -38,18 +47,31 @@ public final class TextMeta {
     private final int repeat;
     private final Map<String, String> extras;
     @Nullable private final Timeline timeline;
+    private final float opacity;                // 1 = 不透明
+    private final int outline;                  // 縁取りの色(0xRRGGBB)。-1 = なし
+    private final float blur;                   // にじみ度(0 = なし)
+    private final int script, emphasis, underlineStyle, strikeStyle;
+    @Nullable private final String link;        // クリックで開く URL(http/https のみ)
+    private final boolean wantsBase;
+    private final boolean statics;              // 演出を使わない静的な描画指定を持つか
     private final boolean custom;
     private final int hash;
 
     private TextMeta(Builder b) {
         color = b.color; size = b.size; font = b.font; flags = b.flags; ruby = b.ruby; fx = b.fx;
-        rubySize = b.rubySize; base = b.ruby == null ? null : b.base; styleKey = b.styleKey;
+        wantsBase = b.ruby != null || (b.fx != null && b.fx.contains("shuffle"));
+        rubySize = b.rubySize; base = wantsBase ? b.base : null; styleKey = b.styleKey;
+        opacity = b.opacity; outline = b.outline; blur = b.blur; script = b.script; emphasis = b.emphasis;
+        underlineStyle = b.underlineStyle; strikeStyle = b.strikeStyle; link = b.link;
+        statics = opacity != 1f || outline >= 0 || blur > 0f || script != 0 || emphasis != 0
+                || underlineStyle != 0 || strikeStyle != 0;
         cooldownMin = b.cdMin; cooldownMax = Math.max(b.cdMin, b.cdMax);
         stagger = b.stagger; delay = b.delay; repeat = b.repeat;
         extras = b.extras.isEmpty() ? Map.of() : Collections.unmodifiableMap(new TreeMap<>(b.extras));
         timeline = fx == null ? null : Timeline.compile(fx, extras, cooldownMin, cooldownMax, stagger, delay, repeat);
-        custom = size != 1f || ruby != null || timeline != null || styleKey != null;
-        hash = Objects.hash(color, size, font, flags, ruby, rubySize, base, styleKey, fx, cooldownMin, cooldownMax, stagger, delay, repeat, extras);
+        custom = size != 1f || ruby != null || timeline != null || styleKey != null || statics;
+        hash = Objects.hash(color, size, font, flags, ruby, rubySize, base, styleKey, fx, cooldownMin, cooldownMax, stagger, delay, repeat, extras,
+                opacity, outline, blur, script, emphasis, underlineStyle, strikeStyle, link);
     }
 
     public int color() { return color; }
@@ -67,6 +89,18 @@ public final class TextMeta {
     public float delay() { return delay; }
     public int repeat() { return repeat; }
     public Map<String, String> extras() { return extras; }
+    public float opacity() { return opacity; }
+    public int outline() { return outline; }
+    public float blur() { return blur; }
+    public int script() { return script; }
+    public int emphasis() { return emphasis; }
+    public int underlineStyle() { return underlineStyle; }
+    public int strikeStyle() { return strikeStyle; }
+    @Nullable public String link() { return link; }
+    /** 本文(base)を保持する必要があるか(ルビ、または shuffle のように他の文字を参照する演出)。 */
+    public boolean needsBase() { return wantsBase; }
+    /** 不透明度・縁取り・にじみ・上付き下付き・傍点・線の種類のいずれかを持つか(演出の有無に関係なく描画に反映される)。 */
+    public boolean hasStatic() { return statics; }
     /** 演出(コンパイル済み)。無ければ null。再生状態を内部に持つため描画スレッド専用。 */
     @Nullable public Timeline timeline() { return timeline; }
 
@@ -75,6 +109,8 @@ public final class TextMeta {
         b.color = color; b.size = size; b.font = font; b.flags = flags; b.ruby = ruby; b.rubySize = rubySize;
         b.base = base; b.styleKey = styleKey; b.fx = fx; b.cdMin = cooldownMin; b.cdMax = cooldownMax; b.stagger = stagger;
         b.delay = delay; b.repeat = repeat; b.extras.putAll(extras);
+        b.opacity = opacity; b.outline = outline; b.blur = blur; b.script = script; b.emphasis = emphasis;
+        b.underlineStyle = underlineStyle; b.strikeStyle = strikeStyle; b.link = link;
         return b;
     }
 
@@ -94,6 +130,14 @@ public final class TextMeta {
         if (o.delay != 0f) b.delay = o.delay;
         if (o.repeat != 0) b.repeat = o.repeat;
         for (Map.Entry<String, String> e : o.extras.entrySet()) b.extra(e.getKey(), e.getValue());
+        if (o.opacity != 1f) b.opacity = o.opacity;
+        if (o.outline >= 0) b.outline = o.outline;
+        if (o.blur > 0f) b.blur = o.blur;
+        if (o.script != 0) b.script = o.script;
+        if (o.emphasis != 0) b.emphasis = o.emphasis;
+        if (o.underlineStyle != 0) b.underlineStyle = o.underlineStyle;
+        if (o.strikeStyle != 0) b.strikeStyle = o.strikeStyle;
+        if (o.link != null) b.link = o.link;
         b.styleKey = null;
         return b.build();
     }
@@ -111,7 +155,10 @@ public final class TextMeta {
         return b.build();
     }
 
-    public boolean isEmpty() { return color < 0 && size == 1f && font == null && flags == 0 && ruby == null && fx == null && styleKey == null; }
+    public boolean isEmpty() {
+        return color < 0 && size == 1f && font == null && flags == 0 && ruby == null && fx == null && styleKey == null
+                && !statics && link == null;
+    }
     /** vanilla では表現できない要素(size/ruby/演出)を含むか */
     public boolean needsCustomRender() { return custom; }
 
@@ -125,6 +172,13 @@ public final class TextMeta {
         if (has(STRIKETHROUGH)) s = s.withStrikethrough(true);
         if (has(OBFUSCATED)) s = s.withObfuscated(true);
         if (font != null) s = s.withFont(font);
+        if (link != null) {
+            // 色の指定が無ければリンクらしい青にする。飛び先は必ずホバーで確認できる(クリック時は vanilla の確認画面が出る)
+            s = s.withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, link))
+                    .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(link)))
+                    .withUnderlined(true);
+            if (color < 0) s = s.withColor(TextColor.fromRgb(LINK_COLOR));
+        }
         return s;
     }
 
@@ -141,7 +195,10 @@ public final class TextMeta {
                 && Objects.equals(font, t.font) && Objects.equals(ruby, t.ruby) && Objects.equals(base, t.base)
                 && rubySize == t.rubySize && Objects.equals(styleKey, t.styleKey) && Objects.equals(fx, t.fx)
                 && cooldownMin == t.cooldownMin && cooldownMax == t.cooldownMax && stagger == t.stagger
-                && delay == t.delay && repeat == t.repeat && extras.equals(t.extras);
+                && delay == t.delay && repeat == t.repeat && extras.equals(t.extras)
+                && opacity == t.opacity && outline == t.outline && blur == t.blur && script == t.script
+                && emphasis == t.emphasis && underlineStyle == t.underlineStyle && strikeStyle == t.strikeStyle
+                && Objects.equals(link, t.link);
     }
     @Override public int hashCode() { return hash; }
 
@@ -159,6 +216,11 @@ public final class TextMeta {
         String fx;
         float cdMin, cdMax, stagger, delay;
         int repeat;
+        float opacity = 1f;
+        int outline = -1;
+        float blur;
+        int script, emphasis, underlineStyle, strikeStyle;
+        String link;
         final Map<String, String> extras = new TreeMap<>();
 
         public Builder color(int rgb) { color = rgb & 0xFFFFFF; return this; }
@@ -191,6 +253,23 @@ public final class TextMeta {
         public Builder stagger(float v) { if (Float.isFinite(v)) stagger = Mth.clamp(v, 0f, 5f); return this; }
         public Builder delay(float v) { if (Float.isFinite(v)) delay = Mth.clamp(v, 0f, 3600f); return this; }
         public Builder repeat(int v) { repeat = Mth.clamp(v, 0, 1000); return this; }
+        public Builder opacity(float v) { if (Float.isFinite(v)) opacity = Mth.clamp(v, 0f, 1f); return this; }
+        public Builder outline(int rgb) { outline = rgb < 0 ? -1 : (rgb & 0xFFFFFF); return this; }
+        public Builder blur(float v) { if (Float.isFinite(v)) blur = Mth.clamp(v, 0f, 1f); return this; }
+        public Builder script(int v) { script = (v == SUPERSCRIPT || v == SUBSCRIPT) ? v : 0; return this; }
+        public Builder emphasis(int v) { emphasis = (v == EMPHASIS_DOT || v == EMPHASIS_CIRCLE) ? v : 0; return this; }
+        public Builder underlineStyle(int v) { underlineStyle = Mth.clamp(v, 0, 3); return this; }
+        public Builder strikeStyle(int v) { strikeStyle = Mth.clamp(v, 0, 3); return this; }
+        /** http / https のみ。それ以外や長すぎる値は無効(リンクなし)にする。 */
+        public Builder link(@Nullable String url) {
+            if (url == null) { link = null; return this; }
+            String v = url.trim();
+            String l = v.toLowerCase(Locale.ROOT);
+            boolean ok = (l.startsWith("https://") || l.startsWith("http://")) && v.length() <= MAX_LINK_LENGTH
+                    && v.length() > 8 && v.indexOf(' ') < 0;
+            link = ok ? v : null;
+            return this;
+        }
         public Builder extra(String key, String value) {
             if (KEY.matcher(key).matches() && value.length() <= MAX_VALUE_LENGTH
                     && (extras.size() < MAX_EXTRAS || extras.containsKey(key))) {
@@ -218,8 +297,27 @@ public final class TextMeta {
                 }
                 case "bold" -> flag(BOLD, truthy(value));
                 case "italic" -> flag(ITALIC, truthy(value));
-                case "underline", "underlined" -> flag(UNDERLINE, truthy(value));
-                case "strike", "strikethrough" -> flag(STRIKETHROUGH, truthy(value));
+                case "underline", "underlined" -> line(true, value);
+                case "strike", "strikethrough" -> line(false, value);
+                case "opacity", "alpha" -> { Float f = parseFloat(value); if (f != null) opacity(f); }
+                case "outline", "outline_color", "edge" -> {
+                    if (value != null) {
+                        TextColor c = TextColor.parseColor(value.trim().toLowerCase(Locale.ROOT));
+                        if (c != null) outline(c.getValue());
+                    }
+                }
+                case "blur", "bleed" -> { Float f = parseFloat(value); blur(f != null ? f : 0.5f); }
+                case "sup", "superscript" -> script = truthy(value) ? SUPERSCRIPT : (script == SUPERSCRIPT ? 0 : script);
+                case "sub", "subscript" -> script = truthy(value) ? SUBSCRIPT : (script == SUBSCRIPT ? 0 : script);
+                case "script" -> {
+                    String v = value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+                    script = switch (v) { case "sup", "super", "superscript" -> SUPERSCRIPT; case "sub", "subscript" -> SUBSCRIPT; default -> 0; };
+                }
+                case "emphasis", "dots" -> {
+                    String v = value == null ? "dot" : value.trim().toLowerCase(Locale.ROOT);
+                    emphasis = switch (v) { case "dot", "sesame", "true", "1" -> EMPHASIS_DOT; case "circle", "ring" -> EMPHASIS_CIRCLE; default -> 0; };
+                }
+                case "link", "url" -> link(value);
                 case "obfuscated", "magic" -> flag(OBFUSCATED, truthy(value));
                 case "format" -> {
                     if (value != null) for (String part : value.toLowerCase(Locale.ROOT).split("[|+\\s]+")) {
@@ -247,6 +345,20 @@ public final class TextMeta {
         }
 
         public TextMeta build() { return new TextMeta(this); }
+
+        /** underline / strike: 値が double・dashed・dotted なら線の種類を指定(標準の線は solid か値なし)、false で解除。 */
+        private void line(boolean underline, @Nullable String value) {
+            String v = value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+            int style = switch (v) {
+                case "double" -> LINE_DOUBLE;
+                case "dashed", "dash" -> LINE_DASHED;
+                case "dotted", "dot" -> LINE_DOTTED;
+                default -> 0;
+            };
+            boolean on = style != 0 || truthy(value);
+            flag(underline ? UNDERLINE : STRIKETHROUGH, on);
+            if (underline) underlineStyle = on ? style : 0; else strikeStyle = on ? style : 0;
+        }
 
         private static boolean truthy(@Nullable String v) {
             return v == null || !(v.trim().equalsIgnoreCase("false") || v.trim().equals("0"));

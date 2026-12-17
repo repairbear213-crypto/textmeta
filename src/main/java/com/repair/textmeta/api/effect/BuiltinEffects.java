@@ -59,6 +59,10 @@ final class BuiltinEffects {
                 "from=none|color to=none|color time=1", "outline(from=none,to=red,time=1)");
         reg("wait", p -> new Wait(), "Do nothing for a while (use between steps) / 何もしない(演出の間に挟む)",
                 "time=1", "wait");
+        reg("pulse", Pulse::new, "Characters swell (and shrink) / 文字が膨らんで戻る(拡大縮小)",
+                "speed(Hz)=0.8 amp=0.3 phase(per glyph)=0.4 shrink=0|1 time", "pulse(speed=0.8,amp=0.3)");
+        reg("glitch", Glitch::new, "Garbled characters at random moments / ランダムな文字がランダムな瞬間に文字化けする",
+                "interval(sec)=1.6 chance=0.2 length(sec)=0.25 speed(changes/s)=20 pool=auto|latin|digit|kana|kanji", "glitch(interval=1.6,chance=0.2)");
     }
 
     // ------------------------------------------------------------------ 新しい演出
@@ -330,6 +334,55 @@ final class BuiltinEffects {
         @Override public void applyEnd(GlyphState o, int g, double d) {
             if (to >= 0) o.outline = to;
             else if (from >= 0) o.outline = -1;
+        }
+    }
+
+    private static final String GLITCH_NARROW = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#$%&?";
+    private static final String GLITCH_WIDE = "\u30a2\u30a4\u30a6\u30a8\u30aa\u30ab\u30ad\u30af\u30b1\u30b3\u30b5\u30b7\u30b9\u30bb\u30bd\u30bf\u30c1\u30c4\u30c6\u30c8\u30ca\u30cb\u30cc\u30cd\u30ce"
+            + "\u65e5\u6708\u706b\u6c34\u6728\u91d1\u571f\u5f71\u5922\u5fc3\u6df1\u95c7";
+
+    /** 文字が膨らんで戻る。amp=膨らみ量、speed=1秒あたりの回数、phase=文字ごとの時間差。shrink=1 なら縮む側にも振れる。 */
+    private static final class Pulse implements TextEffect {
+        private final double speed, amp, phase; private final boolean shrink;
+        Pulse(EffectParams p) {
+            speed = p.num("speed", 0.8f); amp = p.num("amp", 0.3f); phase = p.num("phase", 0.4f);
+            shrink = p.flag("shrink", false);
+        }
+        @Override public void apply(GlyphState o, int g, double t, double d) {
+            double k = Math.sin(t * speed * TAU - g * phase);
+            if (!shrink) k = Math.max(0.0, k);
+            o.scale *= (float) (1.0 + amp * k);
+        }
+    }
+
+    /**
+     * ランダムな文字が、ランダムな瞬間だけ文字化けする。interval 秒ごとに各文字が chance の確率で、length 秒だけ、
+     * speed 回/秒で別の文字に変わり続ける。
+     */
+    private static final class Glitch implements TextEffect {
+        private final double interval, length, chance, speed; private final String pool;
+        Glitch(EffectParams p) {
+            interval = Math.max(0.1, p.num("interval", 1.6f));
+            length = Math.max(0.05, Math.min(interval, p.num("length", 0.25f)));
+            chance = Math.max(0.0, Math.min(1.0, p.num("chance", 0.2f)));
+            speed = Math.max(1.0, p.num("speed", 20f));
+            pool = p.str("pool", "auto");
+        }
+        @Override public double defaultDuration() { return Double.POSITIVE_INFINITY; }
+        @Override public void apply(GlyphState o, int g, double t, double d) {
+            int orig = o.origCp;
+            if (orig <= 32 || Character.isWhitespace(orig)) return;
+            double local = RandomGate.window(g, t, interval, chance, length);
+            if (local < 0) return;
+            long h = RandomGate.mix((long) (local * speed) * 1031L + g * 31L + 5L);
+            String set = switch (pool == null ? "auto" : pool) {
+                case "latin" -> LATIN;
+                case "digit", "digits" -> DIGIT;
+                case "kana" -> KANA;
+                case "kanji" -> KANJI;
+                default -> orig < 128 ? GLITCH_NARROW : GLITCH_WIDE;
+            };
+            o.cp = set.charAt((int) Math.floorMod(h, (long) set.length()));
         }
     }
 

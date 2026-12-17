@@ -10,7 +10,9 @@ import net.minecraft.network.chat.Style;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.client.event.RegisterClientCommandsEvent;
+import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.event.ScreenEvent;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -42,10 +44,23 @@ public final class ClientForgeEvents {
 
     /** 画面の描画中に描かれた link= の文字の位置を、クリック判定のために覚える(描画のたびに作り直す)。 */
     @SubscribeEvent
-    public static void onScreenRenderPre(ScreenEvent.Render.Pre e) { LinkHits.begin(); }
+    public static void onScreenRenderPre(ScreenEvent.Render.Pre e) { LinkHits.begin(); TextContext.setScreen(true); }
 
     @SubscribeEvent
-    public static void onScreenRenderPost(ScreenEvent.Render.Post e) { LinkHits.end(); }
+    public static void onScreenRenderPost(ScreenEvent.Render.Post e) { LinkHits.end(); TextContext.setScreen(false); }
+
+    /** 演出を表示場所ごとに切り替えるための印(HUD の各パーツ)。 */
+    @SubscribeEvent
+    public static void onOverlayPre(RenderGuiOverlayEvent.Pre e) { TextContext.setOverlay(TextContext.ofOverlay(e.getOverlay().id())); }
+
+    @SubscribeEvent
+    public static void onOverlayPost(RenderGuiOverlayEvent.Post e) { TextContext.clearOverlay(); }
+
+    /** 例外などで終了処理が呼ばれなかった場合に備え、フレームの先頭で表示場所の印を初期化する。 */
+    @SubscribeEvent
+    public static void onRenderTick(TickEvent.RenderTickEvent e) {
+        if (e.phase == TickEvent.Phase.START) TextContext.reset();
+    }
 
     /**
      * 画面上の link= の文字を左クリックしたら、vanilla のチャットのリンクと同じ手順(確認画面つき。「チャットのリンク」の設定にも従う)で開く。
@@ -56,6 +71,16 @@ public final class ClientForgeEvents {
         if (e.getButton() != 0) return;
         Style s = LinkHits.find(e.getMouseX(), e.getMouseY());
         if (s != null && e.getScreen().handleComponentClicked(s)) e.setCanceled(true);
+    }
+
+    /** リソースパックで定義された追加行(tooltip_lines)を、アイテム名の次に挿入する。このあとの onTooltip で翻訳キー定義やマークアップが掛かる。 */
+    @SubscribeEvent
+    public static void onTooltipLines(ItemTooltipEvent e) {
+        List<String> keys = TooltipLinesLoader.keysFor(e.getItemStack());
+        if (keys == null) return;
+        List<Component> tip = e.getToolTip();
+        int at = Math.min(1, tip.size());
+        for (String k : keys) tip.add(at++, Component.translatable(k));
     }
 
     /** ツールチップ: マークアップを解釈し、ルビ付きの行の前に空行を入れて前の行との重なりを防ぐ。 */

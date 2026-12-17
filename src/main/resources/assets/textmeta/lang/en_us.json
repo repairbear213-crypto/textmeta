@@ -91,5 +91,13 @@
   "textmeta.demo.key.timing.name": "Timing",
   "textmeta.demo.key.timing.desc": "Pause between plays, per-character delay, start delay, repeat count",
   "textmeta.demo.key.metadata_key.name": "Named style",
-  "textmeta.demo.key.metadata_key.desc": "Uses a style defined in a resource pack; see the Styles tab"
+  "textmeta.demo.key.metadata_key.desc": "Uses a style defined in a resource pack; see the Styles tab",
+  "textmeta.effect.textmeta.pulse.name": "Pulse",
+  "textmeta.effect.textmeta.pulse.desc": "Characters swell and return (shrink=1 also shrinks); phase= delays each character",
+  "textmeta.effect.textmeta.glitch.name": "Glitch",
+  "textmeta.effect.textmeta.glitch.desc": "Random characters turn into garbled characters at random moments (interval, chance, length)",
+  "textmeta.demo.key.force_color.name": "Force colour",
+  "textmeta.demo.key.force_color.desc": "In translation key styles, use this colour even if the text already has one",
+  "textmeta.demo.key.random.name": "Random characters only",
+  "textmeta.demo.key.random.desc": "Add to any effect: plays on random characters at random moments"
 }

@@ -27,6 +27,7 @@ Put quotes around values that contain `,` `}` or spaces: `ruby="a,b"`. Commas in
 | emphasis | `emphasis=dot` `emphasis=circle` | emphasis dots (below the text when ruby is used) |
 | underline / strike | `underline=double` `strike=dashed` | `double` `dashed` `dotted` (plain `underline` is a solid line) |
 | link | `link="https://example.com"` | clickable link (http / https only). Click to open, in chat and on any screen |
+| force_color | `color=gold,force_color` | in translation key styles: use this colour even if the text already has one (rarity colours, grey descriptions) |
 | fx | `fx=wave` / `fx="fade(from=none,to=red,time=1) wave"` | see Effects |
 | cooldown, stagger, delay, repeat | `cooldown=10~20` | timing of effects |
 
@@ -61,11 +62,14 @@ Play in order with a space (or `>`), or at the same time with `+`: `fx="fade(fro
 | shatter | spread, grid, fade, fall, hold, back |
 | outline | from, to (colour / none), time |
 | wait | time |
+| pulse | speed, amp, phase, shrink |
+| glitch | interval, chance, length, speed, pool |
 
 Notes:
 - `swap` shows the new text in the same slots as the original, so keep the length similar. `,` `(` `)` `=` cannot be used in the text.
 - `shuffle` works on up to 64 characters per group.
 - `smooth=0.4` on `shuffle` / `swap` cross-fades the change instead of switching instantly.
+- Any effect can run only on random characters at random moments: add `random=0.15` (chance per character), `every=1.2` (seconds between draws) and `lasts=0.6` (seconds each time). Example: `spin(turns=1,random=0.15,every=1.2,lasts=0.6)`.
 - `shatter(fall=250,fade=1,back=0)` makes the pieces fall away and fade out.
 - `flip` squashes the text instead of mirroring it.
 
@@ -73,7 +77,7 @@ Notes:
 
 Define a long style once in a resource pack and use it by a short name. This is useful where input length is limited (signs, anvil, chat).
 
-`assets/<namespace>/textmeta_styles.json`:
+`assets/<namespace>/textmeta_styles.json`, or any number of files in `assets/<namespace>/textmeta_styles/` (subfolders are fine):
 
 ```json
 { "intro": "fx=\"fade(from=none,to=gold,time=1) wave(time=3)\",cooldown=5~10,color=gold" }
@@ -92,13 +96,31 @@ The **Effects** tab of the demo screen shows `textmeta.effect.<namespace>.<path>
 
 ### Translation keys
 
-Style any translatable text with `assets/textmeta/key_styles.json` in a resource pack (reload with F3+T):
+Style any translatable text with `assets/textmeta/key_styles.json`, or with any number of `.json` files in `assets/textmeta/key_styles/` (subfolders are fine), in a resource pack (reload with F3+T):
 
 ```json
-{ "attribute.name.generic.attack_damage": "fx=wave,color=gold" }
+{
+  "attribute.name.generic.attack_damage": "fx=wave,color=gold",
+  "item.minecraft.netherite_*": "color=#D8A7A7,outline=#4A0A0A,force_color"
+}
 ```
 
+- `*` matches any text and `?` any single character. An exact key wins over a wildcard; between wildcards the one with more fixed characters wins.
+- The single file is applied first, then the files in the folder in path order. Later definitions win.
+- Add `"_requires": ["create"]` to a file to load it only when those mods are installed (`"_requires_any"` = at least one, `"_excludes"` = none of them). Keys starting with `_` are not definitions.
+- Text that already has its own colour keeps it unless you add `force_color`.
+
 Markup inside lang values (`"key": "{{text}fx=wave}"`) also works.
+
+### Extra tooltip lines
+
+Add lines to item tooltips from a resource pack: `assets/textmeta/tooltip_lines/<any folder>/<any name>.json`
+
+```json
+{ "minecraft:totem_of_undying": "tooltip.mypack.totem", "#minecraft:swords": ["tooltip.mypack.sword"] }
+```
+
+Keys are item IDs or `#tags`; values are translation keys (one or a list). Lines are inserted after the item name, and key styles apply to them. `_requires` works here too.
 
 ## Commands
 
@@ -132,7 +154,7 @@ Requires JDK 17.
 
 ## Config (`config/textmeta-client.toml`)
 
-`animations`, `rubyScale`, `markup.chat`, `markup.tooltip`, `markup.render`, `markup.tooltipRubySpacer`, `markup.signInput`
+`animations`, `effectIntensity` (0 to 1; lower = subtler movement), `effectLocations.*` (`world`, `chat`, `tooltip`, `bossBar`, `title`, `actionBar`, `itemName`, `scoreboard`, `screen`: play effects only where you want), `rubyScale`, `markup.chat`, `markup.tooltip`, `markup.render`, `markup.tooltipRubySpacer`, `markup.signInput`
 
 ## License
 

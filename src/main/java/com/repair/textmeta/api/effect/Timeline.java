@@ -92,6 +92,7 @@ public final class Timeline {
         if (factory == null) return null;
         EffectParams params = new EffectParams(merged);
         TextEffect effect = factory.create(params);
+        if (params.has("random")) effect = new RandomGate(effect, params);   // どの演出も「ランダムな文字だけ」にできる
         double d = params.has("time") ? Math.max(0.05, params.num("time", 1f)) : effect.defaultDuration();
         if (!Double.isInfinite(d)) d = Math.max(0.05, d);
         return new Object[]{effect, d};

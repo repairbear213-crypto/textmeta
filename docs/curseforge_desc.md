@@ -24,7 +24,7 @@ There are known rendering issues, primarily with signs!!
 
 ### Features
 - Ruby with automatic spacing, nested / overlapping decoration
-- Effects: bob, wave, shake, spin, tilt, fade (color change), rainbow, flip (3D turn), obfuscate, scramble, shuffle, swap (change the text), fadein / fadeout, blink, fly, shatter, outline — in sequences, in parallel, with cooldown (`cooldown=10~20`)
+- Effects: bob, wave, shake, spin, tilt, fade (color change), rainbow, flip (3D turn), obfuscate, scramble, shuffle, swap (change the text), fadein / fadeout, blink, fly, shatter, outline, pulse, glitch (any effect can also run only on random characters) — in sequences, in parallel, with cooldown (`cooldown=10~20`)
 - Styling keys: `opacity`, `outline`, `blur`, `sup` / `sub`, `emphasis` (dots), `underline` / `strike` styles (`double` / `dashed` / `dotted`), `link`
 - Translation keys: give any lang key an effect with a resource pack (`assets/textmeta/key_styles.json`)
 - Named styles: define effects in a resource pack and use `{{text}metadata_key=NAME}` (great for length-limited inputs)

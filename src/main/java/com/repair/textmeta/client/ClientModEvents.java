@@ -25,5 +25,6 @@ public final class ClientModEvents {
     @SubscribeEvent
     public static void onReloadListeners(RegisterClientReloadListenersEvent e) {
         e.registerReloadListener(new ResourceStyleLoader());
+        e.registerReloadListener(new TooltipLinesLoader());
     }
 }

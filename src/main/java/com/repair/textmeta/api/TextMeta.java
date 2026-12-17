@@ -52,6 +52,7 @@ public final class TextMeta {
     private final float blur;                   // にじみ度(0 = なし)
     private final int script, emphasis, underlineStyle, strikeStyle;
     @Nullable private final String link;        // クリックで開く URL(http/https のみ)
+    private final boolean forceColor;           // 翻訳キー定義で、元の文字に付いている色を上書きする
     private final boolean wantsBase;
     private final boolean statics;              // 演出を使わない静的な描画指定を持つか
     private final boolean custom;
@@ -62,7 +63,7 @@ public final class TextMeta {
         wantsBase = b.ruby != null || (b.fx != null && b.fx.contains("shuffle"));
         rubySize = b.rubySize; base = wantsBase ? b.base : null; styleKey = b.styleKey;
         opacity = b.opacity; outline = b.outline; blur = b.blur; script = b.script; emphasis = b.emphasis;
-        underlineStyle = b.underlineStyle; strikeStyle = b.strikeStyle; link = b.link;
+        underlineStyle = b.underlineStyle; strikeStyle = b.strikeStyle; link = b.link; forceColor = b.forceColor;
         statics = opacity != 1f || outline >= 0 || blur > 0f || script != 0 || emphasis != 0
                 || underlineStyle != 0 || strikeStyle != 0 || link != null;
         cooldownMin = b.cdMin; cooldownMax = Math.max(b.cdMin, b.cdMax);
@@ -71,7 +72,7 @@ public final class TextMeta {
         timeline = fx == null ? null : Timeline.compile(fx, extras, cooldownMin, cooldownMax, stagger, delay, repeat);
         custom = size != 1f || ruby != null || timeline != null || styleKey != null || statics;
         hash = Objects.hash(color, size, font, flags, ruby, rubySize, base, styleKey, fx, cooldownMin, cooldownMax, stagger, delay, repeat, extras,
-                opacity, outline, blur, script, emphasis, underlineStyle, strikeStyle, link);
+                opacity, outline, blur, script, emphasis, underlineStyle, strikeStyle, link, forceColor);
     }
 
     public int color() { return color; }
@@ -97,6 +98,8 @@ public final class TextMeta {
     public int underlineStyle() { return underlineStyle; }
     public int strikeStyle() { return strikeStyle; }
     @Nullable public String link() { return link; }
+    /** 翻訳キーの定義(key_styles)で、文字に元から付いている色よりもこの色を優先するか。 */
+    public boolean forceColor() { return forceColor; }
     /** 本文(base)を保持する必要があるか(ルビ、または shuffle のように他の文字を参照する演出)。 */
     public boolean needsBase() { return wantsBase; }
     /** 不透明度・縁取り・にじみ・上付き下付き・傍点・線の種類のいずれかを持つか(演出の有無に関係なく描画に反映される)。 */
@@ -110,7 +113,7 @@ public final class TextMeta {
         b.base = base; b.styleKey = styleKey; b.fx = fx; b.cdMin = cooldownMin; b.cdMax = cooldownMax; b.stagger = stagger;
         b.delay = delay; b.repeat = repeat; b.extras.putAll(extras);
         b.opacity = opacity; b.outline = outline; b.blur = blur; b.script = script; b.emphasis = emphasis;
-        b.underlineStyle = underlineStyle; b.strikeStyle = strikeStyle; b.link = link;
+        b.underlineStyle = underlineStyle; b.strikeStyle = strikeStyle; b.link = link; b.forceColor = forceColor;
         return b;
     }
 
@@ -138,6 +141,7 @@ public final class TextMeta {
         if (o.underlineStyle != 0) b.underlineStyle = o.underlineStyle;
         if (o.strikeStyle != 0) b.strikeStyle = o.strikeStyle;
         if (o.link != null) b.link = o.link;
+        if (o.forceColor) b.forceColor = true;
         b.styleKey = null;
         return b.build();
     }
@@ -198,7 +202,7 @@ public final class TextMeta {
                 && delay == t.delay && repeat == t.repeat && extras.equals(t.extras)
                 && opacity == t.opacity && outline == t.outline && blur == t.blur && script == t.script
                 && emphasis == t.emphasis && underlineStyle == t.underlineStyle && strikeStyle == t.strikeStyle
-                && Objects.equals(link, t.link);
+                && Objects.equals(link, t.link) && forceColor == t.forceColor;
     }
     @Override public int hashCode() { return hash; }
 
@@ -221,6 +225,7 @@ public final class TextMeta {
         float blur;
         int script, emphasis, underlineStyle, strikeStyle;
         String link;
+        boolean forceColor;
         final Map<String, String> extras = new TreeMap<>();
 
         public Builder color(int rgb) { color = rgb & 0xFFFFFF; return this; }
@@ -318,6 +323,7 @@ public final class TextMeta {
                     emphasis = switch (v) { case "dot", "sesame", "true", "1" -> EMPHASIS_DOT; case "circle", "ring" -> EMPHASIS_CIRCLE; default -> 0; };
                 }
                 case "link", "url" -> link(value);
+                case "force_color", "override_color", "force" -> forceColor = truthy(value);
                 case "obfuscated", "magic" -> flag(OBFUSCATED, truthy(value));
                 case "format" -> {
                     if (value != null) for (String part : value.toLowerCase(Locale.ROOT).split("[|+\\s]+")) {

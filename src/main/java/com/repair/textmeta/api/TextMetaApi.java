@@ -34,6 +34,13 @@ public final class TextMetaApi {
     private static final Map<String, Boolean> MARKUP_KEYS = new ConcurrentHashMap<>();
     private static volatile Language markupLang;
     private static volatile Map<String, TextMeta> keyStyles = Map.of();
+    private static volatile List<KeyPattern> keyPatterns = List.of();
+    /** ワイルドカードの照合結果の記憶(翻訳キー → TextMeta / NONE)。定義の再読み込みで破棄。 */
+    private static final Map<String, Object> KEY_CACHE = new ConcurrentHashMap<>();
+    private static final Object NONE = new Object();
+
+    /** "item.minecraft.netherite_*" のようなワイルドカードの翻訳キー定義。* は任意の文字列、? は任意の1文字。 */
+    private record KeyPattern(Pattern regex, TextMeta meta, int literal) {}
 
     private TextMetaApi() {}
 
@@ -106,8 +113,52 @@ public final class TextMetaApi {
         MARKUP_KEYS.clear();
     }
 
-    /** 翻訳キー → メタデータ(リソースの key_styles.json から読み込まれる)。 */
-    public static void setKeyStyles(Map<String, TextMeta> map) { keyStyles = Map.copyOf(map); }
+    /**
+     * 翻訳キー → メタデータ(リソースの key_styles から読み込まれる)。
+     * キーに * や ? を含むものはワイルドカードとして扱う。完全一致が優先で、ワイルドカードどうしは
+     * 固定部分(* ? 以外)が長いほうが優先、同じなら後に定義したほうが優先。
+     */
+    public static void setKeyStyles(Map<String, TextMeta> map) {
+        Map<String, TextMeta> exact = new java.util.HashMap<>();
+        List<KeyPattern> pats = new ArrayList<>();
+        for (Map.Entry<String, TextMeta> e : map.entrySet()) {
+            String k = e.getKey();
+            if (k.indexOf('*') < 0 && k.indexOf('?') < 0) { exact.put(k, e.getValue()); continue; }
+            StringBuilder re = new StringBuilder();
+            int literal = 0;
+            StringBuilder lit = new StringBuilder();
+            for (int i = 0; i < k.length(); i++) {
+                char ch = k.charAt(i);
+                if (ch == '*' || ch == '?') {
+                    if (lit.length() > 0) { re.append(Pattern.quote(lit.toString())); lit.setLength(0); }
+                    re.append(ch == '*' ? ".*" : ".");
+                } else { lit.append(ch); literal++; }
+            }
+            if (lit.length() > 0) re.append(Pattern.quote(lit.toString()));
+            pats.add(new KeyPattern(Pattern.compile(re.toString()), e.getValue(), literal));
+        }
+        // 優先度の低い順(固定部分が短い順。同じなら定義順のまま)に並べ、最後に一致したものを採用する
+        pats.sort((a, b) -> Integer.compare(a.literal(), b.literal()));
+        keyStyles = Map.copyOf(exact);
+        keyPatterns = List.copyOf(pats);
+        KEY_CACHE.clear();
+    }
+
+    /** 翻訳キーに掛かる定義。完全一致、なければワイルドカード。無ければ null。 */
+    @Nullable
+    private static TextMeta keyStyle(String key) {
+        TextMeta m = keyStyles.get(key);
+        if (m != null) return m;
+        List<KeyPattern> pats = keyPatterns;
+        if (pats.isEmpty()) return null;
+        Object c = KEY_CACHE.get(key);
+        if (c != null) return c == NONE ? null : (TextMeta) c;
+        TextMeta found = null;
+        for (KeyPattern p : pats) if (p.regex().matcher(key).matches()) found = p.meta();
+        if (KEY_CACHE.size() > 8192) KEY_CACHE.clear();
+        KEY_CACHE.put(key, found == null ? NONE : found);
+        return found;
+    }
 
     // ---------------------------------------------------------------- 変換
     /**
@@ -127,7 +178,7 @@ public final class TextMetaApi {
     private static boolean ownMarkup(Component c, ComponentContents ct) {
         if (ct instanceof LiteralContents lit) return lit.text().contains("{{") && !DONE.contains(c);
         if (ct instanceof TranslatableContents tc) {
-            return (keyStyles.containsKey(tc.getKey()) || templateHasMarkup(tc)) && !DONE.contains(c);
+            return (keyStyle(tc.getKey()) != null || templateHasMarkup(tc)) && !DONE.contains(c);
         }
         return false;
     }
@@ -182,8 +233,13 @@ public final class TextMetaApi {
             } else {
                 res = MutableComponent.create(changed ? new TranslatableContents(tc.getKey(), tc.getFallback(), na) : tc);
             }
-            TextMeta km = own ? keyStyles.get(tc.getKey()) : null;
-            if (km != null) style = style.applyTo(km.toStyle());   // 明示スタイルを優先し、足りない部分をキー定義で補う
+            TextMeta km = own ? keyStyle(tc.getKey()) : null;
+            if (km != null) {
+                Style ks = km.toStyle();
+                style = style.applyTo(ks);                          // 明示スタイルを優先し、足りない部分をキー定義で補う
+                // force_color が付いていれば、元の色(レアリティ色や灰色の説明文など)よりもキー定義の色を優先する
+                if (km.forceColor() && ks.getColor() != null) style = style.withColor(ks.getColor());
+            }
         } else {
             res = MutableComponent.create(ct);
         }

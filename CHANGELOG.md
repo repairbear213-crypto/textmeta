@@ -2,6 +2,20 @@
 
 Versioning: bug fixes +0.0.1, new features +0.1.
 
+## 0.11.0
+- Added: `glitch` effect (garbled characters at random moments; set how often and how long).
+- Added: `pulse` effect (characters swell and shrink; set size, speed and per-character delay).
+- Added: `random=` / `every=` / `lasts=` for any effect, to play it only on random characters at random moments.
+- Added: wildcards in translation key styles (`item.minecraft.netherite_*`).
+- Added: `force_color` to override the colour a text already has.
+- Added: resource pack definitions can be split into folders: `assets/textmeta/key_styles/` and `assets/<namespace>/textmeta_styles/` (any number of files and subfolders).
+- Added: `_requires` / `_requires_any` / `_excludes` in a definition file to load it only when certain mods are (not) installed.
+- Added: extra item tooltip lines from a resource pack (`assets/textmeta/tooltip_lines/`).
+- Added: `effectIntensity` setting to make every effect subtler.
+- Added: `effectLocations` settings to turn effects on or off per place (world, chat, tooltip, boss bar, title, action bar, item name, scoreboard, screen).
+- Fixed: effects, colours and ruby are kept on text cut to a width, such as advancement titles and descriptions.
+- Fixed: item name outlines were drawn misaligned with Modern UI (the shadow overlapped the outline) and could cut into the next character.
+
 ## 0.10.0
 - Added: `smooth=` for `shuffle` and `swap`. The change cross-fades instead of switching instantly.
 - Added: `fall=` for `shatter`. The pieces fall; with `fade=1` and `back=0` they fall away and fade out.

@@ -10,7 +10,9 @@
     "FontMarkupMixin",
     "ClientLanguageMixin",
     "SignEditScreenMixin",
-    "FontOutlineMixin"
+    "FontOutlineMixin",
+    "StringSplitterMixin",
+    "GuiGraphicsMixin"
   ],
   "injectors": {
     "defaultRequire": 0

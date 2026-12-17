@@ -28,6 +28,9 @@ public final class GlyphHooks {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Matrix4f RUBY = new Matrix4f();
     private static final Matrix4f EMPH = new Matrix4f();
+    private static final Matrix4f HALO = new Matrix4f();
+    /** 縁取り・にじみを、本体の文字よりわずかに奥へ描く量(vanilla の影の 0.03 の半分)。 */
+    private static final float HALO_DEPTH = -0.015f;
     private static final GlyphState STATE = new GlyphState();
     /** 縁取り・にじみ用: 周囲8方向。 */
     private static final float[][] RING = {{-1f, 0f}, {1f, 0f}, {0f, -1f}, {0f, 1f}, {-1f, -1f}, {1f, -1f}, {-1f, 1f}, {1f, 1f}};
@@ -97,6 +100,8 @@ public final class GlyphHooks {
         st.baseColor = baseColor;
         st.origCp = cp;
         boolean anim = ClientConfig.animations;
+        int placeOk = -1;                       // この表示場所で演出を再生してよいか(-1 未確認 / 0 不可 / 1 可)。演出がある文字だけ調べる
+        float intensity = ClientConfig.effectIntensity;
         boolean ruby = false;
         float size = 1f;
         double now = 0;
@@ -107,16 +112,48 @@ public final class GlyphHooks {
             if (m.hasStatic()) applyStatic(m, st, size);
             Timeline tl = m.timeline();
             if (tl != null && anim) {
-                if (!clock) { now = Util.getMillis() / 1000.0; clock = true; }
-                int k = indexOf(runs, runN, m);
-                st.layerBase = m.base();
-                tl.evaluate(st, k < 0 ? idx : idx - runs[k].start, now);
+                if (placeOk < 0) placeOk = TextContext.effectsEnabled() ? 1 : 0;
+                if (placeOk == 1) {
+                    if (!clock) { now = Util.getMillis() / 1000.0; clock = true; }
+                    int k = indexOf(runs, runN, m);
+                    st.layerBase = m.base();
+                    if (intensity < 1f) snapshot(st);
+                    tl.evaluate(st, k < 0 ? idx : idx - runs[k].start, now);
+                    if (intensity < 1f) damp(st, intensity);
+                }
             }
         }
         st.layerBase = null;
         st.layerSize = size;
         st.emphasisBelow = ruby;
         return st;
+    }
+
+    private static final float[] SNAP = new float[10];
+
+    private static void snapshot(GlyphState s) {
+        SNAP[0] = s.dx; SNAP[1] = s.dy; SNAP[2] = s.rot; SNAP[3] = s.shearX; SNAP[4] = s.shearY;
+        SNAP[5] = s.scale; SNAP[6] = s.flipX; SNAP[7] = s.flipY; SNAP[8] = s.alpha; SNAP[9] = s.shatter;
+    }
+
+    /** 設定の「演出の強さ」: 直前の snapshot からこのレイヤの演出が加えた変化だけを k 倍に弱める(静的な指定や他のレイヤは変えない)。 */
+    private static void damp(GlyphState s, float k) {
+        s.dx = SNAP[0] + (s.dx - SNAP[0]) * k;
+        s.dy = SNAP[1] + (s.dy - SNAP[1]) * k;
+        s.rot = SNAP[2] + (s.rot - SNAP[2]) * k;
+        s.shearX = SNAP[3] + (s.shearX - SNAP[3]) * k;
+        s.shearY = SNAP[4] + (s.shearY - SNAP[4]) * k;
+        s.scale = ratio(SNAP[5], s.scale, k);
+        s.flipX = ratio(SNAP[6], s.flipX, k);
+        s.flipY = ratio(SNAP[7], s.flipY, k);
+        s.alpha = ratio(SNAP[8], s.alpha, k);
+        s.shatter = SNAP[9] + (s.shatter - SNAP[9]) * k;
+    }
+
+    /** 乗算で積み上げる値(拡大率・不透明度など)の、変化の割合を k 倍に弱める。 */
+    private static float ratio(float before, float after, float k) {
+        if (before <= 1e-4f || before == after) return after;
+        return before * (1f + (after / before - 1f) * k);
     }
 
     /** 演出を使わない静的な指定(不透明度・縁取り・にじみ・上付き下付き・傍点・線の種類)を反映する。 */
@@ -173,8 +210,10 @@ public final class GlyphHooks {
      * @param mainRgb  本体の色(0xRRGGBB)。にじみの色に使う
      * @param a        本体の不透明度(0〜1)
      */
-    public static void drawHalo(Font font, FormattedCharSequence glyph, float x, float y, Matrix4f pose,
+    public static void drawHalo(Font font, FormattedCharSequence glyph, float x, float y, Matrix4f basePose,
                                 MultiBufferSource buf, Font.DisplayMode mode, int light, int mainRgb, float a, GlyphState st) {
+        // 縁取りは1文字ずつ描くので、後ろの文字の縁取りが前の文字の本体を欠かないよう、深度でも本体より奥に置く
+        Matrix4f pose = HALO.set(basePose).translate(0f, 0f, HALO_DEPTH);
         if (st.blur > 0f) {
             float b = Math.min(st.blur, 1f);
             float r = 0.5f + 0.75f * b;

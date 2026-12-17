@@ -91,5 +91,13 @@
   "textmeta.demo.key.timing.name": "タイミング",
   "textmeta.demo.key.timing.desc": "再生の間隔・1文字ごとの遅れ・開始の遅れ・繰り返し回数",
   "textmeta.demo.key.metadata_key.name": "名前付きスタイル",
-  "textmeta.demo.key.metadata_key.desc": "リソースパックで定義したスタイルを使う。一覧は Styles タブ"
+  "textmeta.demo.key.metadata_key.desc": "リソースパックで定義したスタイルを使う。一覧は Styles タブ",
+  "textmeta.effect.textmeta.pulse.name": "拡大縮小",
+  "textmeta.effect.textmeta.pulse.desc": "文字が膨らんで戻る(shrink=1 で縮む側にも)。phase= で文字ごとに時間をずらす",
+  "textmeta.effect.textmeta.glitch.name": "文字化け(不規則)",
+  "textmeta.effect.textmeta.glitch.desc": "ランダムな文字が、ランダムな瞬間に文字化けする(interval, chance, length)",
+  "textmeta.demo.key.force_color.name": "色の強制",
+  "textmeta.demo.key.force_color.desc": "翻訳キー定義で、文字に元から付いている色よりもこの色を優先する",
+  "textmeta.demo.key.random.name": "ランダムな文字だけ",
+  "textmeta.demo.key.random.desc": "どの演出にも付けられる。ランダムな文字に、ランダムなタイミングで再生する"
 }

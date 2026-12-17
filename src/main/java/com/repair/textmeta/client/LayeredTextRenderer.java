@@ -130,6 +130,8 @@ public final class LayeredTextRenderer {
         int runN, index;
         IntArrayList pendCp;
         List<Style> pendStyle;
+        /** 縁取り・にじみのある文字の本体。縁取りを全部描いたあとに、最後にまとめて描く(後ろの文字の縁取りが前の文字を欠かないように)。 */
+        List<Runnable> deferred;
 
         Renderer(Font font, float x, float y, int color, boolean shadow, Matrix4f base,
                  MultiBufferSource buf, Font.DisplayMode mode, int light, boolean outline, int outlineColor) {
@@ -145,8 +147,12 @@ public final class LayeredTextRenderer {
 
         /** outlineCol は縁取りモードのときの縁取りの色(縁取りの色の演出・指定がある文字用)。 */
         private void drawPiece(FormattedCharSequence seq, float px, float py, int col, Matrix4f m, int outlineCol) {
+            drawPiece(seq, px, py, col, m, outlineCol, shadow);
+        }
+
+        private void drawPiece(FormattedCharSequence seq, float px, float py, int col, Matrix4f m, int outlineCol, boolean withShadow) {
             if (outline) font.drawInBatch8xOutline(seq, px, py, col, outlineCol, m, buf, light);
-            else font.drawInBatch(seq, px, py, col, shadow, m, buf, mode, 0, light);
+            else font.drawInBatch(seq, px, py, col, withShadow, m, buf, mode, 0, light);
         }
 
         @Override
@@ -231,9 +237,29 @@ public final class LayeredTextRenderer {
                     if (tiles) {   // 分割に失敗した直後の1文字: 薄くなる表現で代用
                         colorParam = (GlyphHooks.alphaByte(Math.max(alpha * (1f - st.shatter), GlyphHooks.MIN_ALPHA)) << 24) | (colorParam & 0xFFFFFF);
                     }
-                    drawPiece(g, x, y, colorParam, m, oc);
-                }
-                if (st.emphasis != 0) {
+                    // 縁取り・にじみのある文字は、影を付けず(影が縁取りの上に重なってずれて見えるため)、縁取りをすべて描いたあとに本体を描く
+                    boolean halo = !outline && (st.outline >= 0 || st.blur > 0f);
+                    final FormattedCharSequence fg = g;
+                    final float fx = x, fy = y, fslot = slot;
+                    final int fc = colorParam, foc = oc, fem = st.emphasis;
+                    final boolean fbelow = st.emphasisBelow, fshadow = shadow && !halo;
+                    final Style fds = ds;
+                    final Matrix4f fm = halo ? new Matrix4f(m) : m;
+                    Runnable fill = () -> {
+                        drawPiece(fg, fx, fy, fc, fm, foc, fshadow);
+                        if (fem != 0) {
+                            FormattedCharSequence dot = GlyphHooks.emphasisGlyph(fem, fds);
+                            Matrix4f dm = GlyphHooks.emphasisPose(font, dot, fem, fbelow, fm, fx, fy, fslot);
+                            drawPiece(dot, 0f, 0f, fc, dm, foc, fshadow);
+                        }
+                    };
+                    if (halo) {
+                        if (deferred == null) deferred = new ArrayList<>();
+                        deferred.add(fill);
+                    } else {
+                        fill.run();
+                    }
+                } else if (st.emphasis != 0) {
                     FormattedCharSequence dot = GlyphHooks.emphasisGlyph(st.emphasis, ds);
                     Matrix4f dm = GlyphHooks.emphasisPose(font, dot, st.emphasis, st.emphasisBelow, m, x, y, slot);
                     drawPiece(dot, 0f, 0f, colorParam, dm, oc);
@@ -245,6 +271,10 @@ public final class LayeredTextRenderer {
 
         void finish() {
             flush();
+            if (deferred != null) {
+                for (Runnable r : deferred) r.run();
+                deferred.clear();
+            }
             for (int i = runN - 1; i >= 0; i--) close(i);
         }
 

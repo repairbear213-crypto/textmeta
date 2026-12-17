@@ -58,6 +58,9 @@ public final class DemoScreen extends Screen {
             {"Blink", "{{BLINK}fx=blink(speed=2),color=gold}"},
             {"Fly", "{{FLY AWAY}fx=fly(dx=120,dy=-30,fade=1,time=2),cooldown=1,stagger=0.08}"},
             {"Shatter", "{{SHATTER}fx=shatter(time=2.5,spread=50),cooldown=1,stagger=0.05}"},
+            {"Glitch", "{{GLITCH ランダムな文字化け}fx=glitch(interval=1.2,chance=0.3,length=0.3)}"},
+            {"Pulse", "{{PULSE ふくらむ}fx=pulse(speed=0.8,amp=0.4,phase=0.5)}"},
+            {"RandomSpin", "{{Random spin ランダム回転}fx=spin(turns=1,random=0.2,every=1.2,lasts=0.6)}"},
             {"Decor", "{{Outline}outline=red,bold} {{Blur}blur=0.8,color=aqua} H{{2}sub}O x{{2}sup} {{重要}emphasis=dot} {{double}underline=double} {{dashed}underline=dashed} {{dotted}strike=dotted} {{link}link=\"https://example.com\"} {{50%}opacity=0.5}"},
     };
 
@@ -76,6 +79,8 @@ public final class DemoScreen extends Screen {
             {"underline", "underline=double|dashed|dotted", "underline alone is a solid line", "{{double}underline=double} {{dashed}underline=dashed} {{dotted}underline=dotted}"},
             {"strike", "strike=double|dashed|dotted", "strike alone is a solid line", "{{double}strike=double} {{dashed}strike=dashed} {{dotted}strike=dotted}"},
             {"link", "link=\"https://example.com\"", "http / https only", "{{link}link=\"https://example.com\"}"},
+            {"force_color", "color=gold,force_color", "for key styles (key_styles)", "{{Sample あいう}color=gold,force_color}"},
+            {"random", "random=0.15  every=1.2  lasts=0.6", "add to any effect, inside the parentheses", "{{Random spin on some characters}fx=spin(turns=1,random=0.2,every=1.2,lasts=0.6)}"},
             {"fx", "fx=wave   fx=\"fade(...) spin(...)\"", "see the Effects tab", "{{Sample あいう}fx=wave}"},
             {"timing", "cooldown=1~2   stagger=0.1   delay=1   repeat=3", "seconds, used together with fx", "{{Sample あいう}fx=wave,cooldown=1~2,stagger=0.1}"},
             {"metadata_key", "metadata_key=NAME", "see the Styles tab", null},

@@ -99,5 +99,11 @@
   "textmeta.demo.key.force_color.name": "Force colour",
   "textmeta.demo.key.force_color.desc": "In translation key styles, use this colour even if the text already has one",
   "textmeta.demo.key.random.name": "Random characters only",
-  "textmeta.demo.key.random.desc": "Add to any effect: plays on random characters at random moments"
+  "textmeta.demo.key.random.desc": "Add to any effect: plays on random characters at random moments",
+  "textmeta.demo.key.outline_width.name": "Outline thickness",
+  "textmeta.demo.key.outline_width.desc": "Thickness of the outline in px (0.1 - 2, default 0.5)",
+  "textmeta.demo.key.fx_add.name": "Add an effect",
+  "textmeta.demo.key.fx_add.desc": "Layers another effect on top of the style's own effects (up to 4)",
+  "textmeta.demo.key.intensity.name": "Effect strength",
+  "textmeta.demo.key.intensity.desc": "Weakens this style's effects (0 - 1); multiplied with the effectIntensity setting"
 }

@@ -99,5 +99,11 @@
   "textmeta.demo.key.force_color.name": "色の強制",
   "textmeta.demo.key.force_color.desc": "翻訳キー定義で、文字に元から付いている色よりもこの色を優先する",
   "textmeta.demo.key.random.name": "ランダムな文字だけ",
-  "textmeta.demo.key.random.desc": "どの演出にも付けられる。ランダムな文字に、ランダムなタイミングで再生する"
+  "textmeta.demo.key.random.desc": "どの演出にも付けられる。ランダムな文字に、ランダムなタイミングで再生する",
+  "textmeta.demo.key.outline_width.name": "縁取りの太さ",
+  "textmeta.demo.key.outline_width.desc": "縁取りの太さ(px)。0.1〜2、既定は 0.5",
+  "textmeta.demo.key.fx_add.name": "演出を重ねる",
+  "textmeta.demo.key.fx_add.desc": "そのスタイルの演出に、別の演出をもう1つ重ねる(最大4つ)",
+  "textmeta.demo.key.intensity.name": "演出の強さ",
+  "textmeta.demo.key.intensity.desc": "そのスタイルの演出を弱める(0〜1)。設定の effectIntensity と掛け合わされる"
 }

@@ -21,12 +21,14 @@ Put quotes around values that contain `,` `}` or spaces: `ruby="a,b"`. Commas in
 | size | `size=2` (0.25 to 4) | multiplied when nested |
 | ruby (rubi), ruby_size | `ruby=かんじ` `ruby_size=0.8` | applies to the whole group |
 | opacity | `opacity=0.5` | 0 to 1 |
-| outline | `outline=red` | outline colour |
+| outline, outline_width | `outline=red` `outline_width=1` | outline colour, and its thickness in px (0.1 to 2, default 0.5) |
 | blur | `blur=0.8` | ink bleed (0 to 1) |
 | sup / sub | `sup` `sub` | superscript / subscript |
 | emphasis | `emphasis=dot` `emphasis=circle` | emphasis dots (below the text when ruby is used) |
 | underline / strike | `underline=double` `strike=dashed` | `double` `dashed` `dotted` (plain `underline` is a solid line) |
 | link | `link="https://example.com"` | clickable link (http / https only). Click to open, in chat and on any screen |
+| fx_add | `fx=wave,fx_add=glitch` | adds another effect on top, as its own layer (up to 4); with `metadata_key` it is added to the named style's effects |
+| intensity | `intensity=0.5` | 0 to 1; weakens the effects of this style (multiplied with the `effectIntensity` setting) |
 | force_color | `color=gold,force_color` | in translation key styles: use this colour even if the text already has one (rarity colours, grey descriptions) |
 | fx | `fx=wave` / `fx="fade(from=none,to=red,time=1) wave"` | see Effects |
 | cooldown, stagger, delay, repeat | `cooldown=10~20` | timing of effects |

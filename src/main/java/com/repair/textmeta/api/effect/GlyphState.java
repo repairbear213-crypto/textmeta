@@ -7,6 +7,9 @@ import javax.annotation.Nullable;
  * 「入力」と書かれた項目はエフェクトが読むだけ。それ以外は書き込み用。
  */
 public final class GlyphState {
+    /** 縁取りの太さ(px)の既定値。1文字の線の太さ(1px)の半分で、細めに縁取る。 */
+    public static final float DEFAULT_OUTLINE_WIDTH = 0.5f;
+
     /** 位置オフセット(px) */
     public float dx, dy;
     /** 回転(ラジアン、画面上で時計回りが正) */
@@ -25,6 +28,8 @@ public final class GlyphState {
     public int outline = -1;
     /** 縁取りの不透明度(乗算) */
     public float outlineAlpha = 1f;
+    /** 縁取りの太さ(px) */
+    public float outlineWidth = DEFAULT_OUTLINE_WIDTH;
     /** にじみ度(0〜1)。 */
     public float blur;
     /** true で §k のように文字をランダムな文字に差し替えて描く。 */
@@ -63,7 +68,7 @@ public final class GlyphState {
 
     public void reset() {
         dx = 0; dy = 0; rot = 0; shearX = 0; shearY = 0; scale = 1f; flipX = 1f; flipY = 1f; alpha = 1f;
-        color = -1; outline = -1; outlineAlpha = 1f; blur = 0f; obfuscated = false; cp = -1; cp2 = -1; blend = 1f;
+        color = -1; outline = -1; outlineAlpha = 1f; outlineWidth = DEFAULT_OUTLINE_WIDTH; blur = 0f; obfuscated = false; cp = -1; cp2 = -1; blend = 1f;
         shatter = 0f; shatterSpread = 0f; shatterFade = 0f; shatterFall = 0f; shatterGrid = 0; shatterSeed = 0;
         emphasis = 0; emphasisBelow = false; link = false; underline = 0; strike = 0;
         baseColor = 0xFFFFFF; origCp = -1; layerBase = null; layerSize = 1f;

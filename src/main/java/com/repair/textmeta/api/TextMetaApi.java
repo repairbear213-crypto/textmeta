@@ -64,6 +64,7 @@ public final class TextMetaApi {
      * 色・装飾・フォントは内側が優先して合成し、size/ruby/演出はレイヤのスタックとして保持する。
      */
     public static MutableComponent literal(String text, List<TextMeta> layers) {
+        layers = TextMeta.expandAll(layers);          // fx_add を別レイヤに展開
         Style st = Style.EMPTY;
         List<TextMeta> custom = null;
         for (TextMeta m : layers) {
@@ -236,9 +237,24 @@ public final class TextMetaApi {
             TextMeta km = own ? keyStyle(tc.getKey()) : null;
             if (km != null) {
                 Style ks = km.toStyle();
+                Style explicit = style;
                 style = style.applyTo(ks);                          // 明示スタイルを優先し、足りない部分をキー定義で補う
                 // force_color が付いていれば、元の色(レアリティ色や灰色の説明文など)よりもキー定義の色を優先する
                 if (km.forceColor() && ks.getColor() != null) style = style.withColor(ks.getColor());
+                String foreign = explicit.getInsertion();
+                if (ks.getInsertion() != null && foreign != null && !foreign.startsWith(TextMetaCodec.PREFIX)) {
+                    // エンティティ名などは、同じ insertion 欄に別の用途の値(UUID)を入れている。上書きされて演出が消えないよう、
+                    // 外側は元の Style(UUID・ホバーなど)のままにして、演出の情報を持つ Style は内側のコンポーネントに載せる
+                    style = style.withInsertion(ks.getInsertion());
+                    res.setStyle(style);
+                    for (Component sib : c.getSiblings()) res.append(sub(sib, depth + 1));
+                    MutableComponent outer = MutableComponent.create(ComponentContents.EMPTY);
+                    outer.setStyle(explicit);
+                    outer.append(res);
+                    DONE.add(res);
+                    DONE.add(outer);
+                    return outer;
+                }
             }
         } else {
             res = MutableComponent.create(ct);

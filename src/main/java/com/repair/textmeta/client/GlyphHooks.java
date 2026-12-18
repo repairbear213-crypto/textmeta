@@ -101,7 +101,7 @@ public final class GlyphHooks {
         st.origCp = cp;
         boolean anim = ClientConfig.animations;
         int placeOk = -1;                       // この表示場所で演出を再生してよいか(-1 未確認 / 0 不可 / 1 可)。演出がある文字だけ調べる
-        float intensity = ClientConfig.effectIntensity;
+        float globalIntensity = ClientConfig.effectIntensity;
         boolean ruby = false;
         float size = 1f;
         double now = 0;
@@ -117,6 +117,7 @@ public final class GlyphHooks {
                     if (!clock) { now = Util.getMillis() / 1000.0; clock = true; }
                     int k = indexOf(runs, runN, m);
                     st.layerBase = m.base();
+                    float intensity = globalIntensity * m.intensity();       // 設定の強さ × このレイヤの強さ(intensity=)
                     if (intensity < 1f) snapshot(st);
                     tl.evaluate(st, k < 0 ? idx : idx - runs[k].start, now);
                     if (intensity < 1f) damp(st, intensity);
@@ -159,7 +160,7 @@ public final class GlyphHooks {
     /** 演出を使わない静的な指定(不透明度・縁取り・にじみ・上付き下付き・傍点・線の種類)を反映する。 */
     private static void applyStatic(TextMeta m, GlyphState st, float size) {
         if (m.opacity() != 1f) st.alpha *= m.opacity();
-        if (m.outline() >= 0) st.outline = m.outline();
+        if (m.outline() >= 0) { st.outline = m.outline(); st.outlineWidth = m.outlineWidth(); }
         if (m.blur() > 0f) st.blur = Math.max(st.blur, m.blur());
         int sc = m.script();
         if (sc != 0) {
@@ -227,9 +228,20 @@ public final class GlyphHooks {
             float oa = a * st.outlineAlpha;
             if (oa >= MIN_ALPHA) {
                 int argb = (alphaByte(oa) << 24) | (st.outline & 0xFFFFFF);
-                for (float[] o : RING) font.drawInBatch(glyph, x + o[0], y + o[1], argb, false, pose, buf, mode, 0, light);
+                float w = st.outlineWidth;
+                for (float[] o : RING) font.drawInBatch(glyph, x + o[0] * w, y + o[1] * w, argb, false, pose, buf, mode, 0, light);
             }
         }
+    }
+
+    /**
+     * 縁取り・にじみ用の文字の Style。文字の色・下線・取り消し線・文字化けを外す。
+     * 文字に色(Style の色)が付いていると、描画に渡す色(縁取りの色・にじみの色)よりそちらが優先されて、
+     * 縁取りが本体と同じ色で描かれて文字が太く潰れて見えるため。
+     */
+    public static Style haloStyle(Style style) {
+        return style.withColor((TextColor) null).withUnderlined(false).withStrikethrough(false)
+                .withObfuscated(false).withInsertion(null);
     }
 
     /** 傍点の文字(点=・、丸=○)。本文の装飾(下線・取り消し線・文字化け)は引き継がない。 */

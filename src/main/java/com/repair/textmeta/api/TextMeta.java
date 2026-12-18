@@ -1,5 +1,6 @@
 package com.repair.textmeta.api;
 
+import com.repair.textmeta.api.effect.GlyphState;
 import com.repair.textmeta.api.effect.Timeline;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -10,7 +11,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -28,7 +31,7 @@ public final class TextMeta {
     public static final int SUPERSCRIPT = 1, SUBSCRIPT = 2;
     public static final int EMPHASIS_DOT = 1, EMPHASIS_CIRCLE = 2;
     public static final int LINE_DOUBLE = 1, LINE_DASHED = 2, LINE_DOTTED = 3;
-    public static final int MAX_LINK_LENGTH = 256;
+    public static final int MAX_LINK_LENGTH = 256, MAX_FX_ADD = 4;
     private static final int LINK_COLOR = 0x5555FF;
     public static final float MIN_SIZE = 0.25f, MAX_SIZE = 4f;
     public static final int MAX_RUBY_LENGTH = 64, MAX_EXTRAS = 8, MAX_VALUE_LENGTH = 64, MAX_FX_LENGTH = 400;
@@ -53,6 +56,9 @@ public final class TextMeta {
     private final int script, emphasis, underlineStyle, strikeStyle;
     @Nullable private final String link;        // クリックで開く URL(http/https のみ)
     private final boolean forceColor;           // 翻訳キー定義で、元の文字に付いている色を上書きする
+    private final float outlineWidth;           // 縁取りの太さ(px)
+    private final float intensity;              // このレイヤの演出の強さ(0〜1)。設定の「演出の強さ」と掛け合わされる
+    private final List<String> fxAdd;           // 別レイヤとして重ねる演出(fx_add)
     private final boolean wantsBase;
     private final boolean statics;              // 演出を使わない静的な描画指定を持つか
     private final boolean custom;
@@ -64,6 +70,7 @@ public final class TextMeta {
         rubySize = b.rubySize; base = wantsBase ? b.base : null; styleKey = b.styleKey;
         opacity = b.opacity; outline = b.outline; blur = b.blur; script = b.script; emphasis = b.emphasis;
         underlineStyle = b.underlineStyle; strikeStyle = b.strikeStyle; link = b.link; forceColor = b.forceColor;
+        outlineWidth = b.outlineWidth; intensity = b.intensity; fxAdd = List.copyOf(b.fxAdd);
         statics = opacity != 1f || outline >= 0 || blur > 0f || script != 0 || emphasis != 0
                 || underlineStyle != 0 || strikeStyle != 0 || link != null;
         cooldownMin = b.cdMin; cooldownMax = Math.max(b.cdMin, b.cdMax);
@@ -72,7 +79,7 @@ public final class TextMeta {
         timeline = fx == null ? null : Timeline.compile(fx, extras, cooldownMin, cooldownMax, stagger, delay, repeat);
         custom = size != 1f || ruby != null || timeline != null || styleKey != null || statics;
         hash = Objects.hash(color, size, font, flags, ruby, rubySize, base, styleKey, fx, cooldownMin, cooldownMax, stagger, delay, repeat, extras,
-                opacity, outline, blur, script, emphasis, underlineStyle, strikeStyle, link, forceColor);
+                opacity, outline, blur, script, emphasis, underlineStyle, strikeStyle, link, forceColor, outlineWidth, intensity, fxAdd);
     }
 
     public int color() { return color; }
@@ -100,6 +107,43 @@ public final class TextMeta {
     @Nullable public String link() { return link; }
     /** 翻訳キーの定義(key_styles)で、文字に元から付いている色よりもこの色を優先するか。 */
     public boolean forceColor() { return forceColor; }
+    public float outlineWidth() { return outlineWidth; }
+    public float intensity() { return intensity; }
+    /** 別レイヤとして重ねる演出(fx_add)。 */
+    public List<String> fxAdd() { return fxAdd; }
+
+    /**
+     * fx_add を別のレイヤに展開した一覧(外側→内側)。fx_add が無ければ自分だけ。
+     * 追加の演出は、元のレイヤと同じ cooldown / stagger / delay / repeat / 共通パラメータを持つ独立したタイムラインとして同時に再生される。
+     */
+    public List<TextMeta> expand() {
+        if (fxAdd.isEmpty()) return List.of(this);
+        List<TextMeta> out = new ArrayList<>(1 + fxAdd.size());
+        Builder self = toBuilder();
+        self.fxAdd.clear();
+        out.add(self.build());
+        for (String spec : fxAdd) {
+            Builder d = new Builder();
+            d.cdMin = cooldownMin; d.cdMax = cooldownMax; d.stagger = stagger; d.delay = delay; d.repeat = repeat;
+            d.extras.putAll(extras);
+            d.intensity = intensity;
+            d.base = base;
+            d.fx(spec);
+            TextMeta m = d.build();
+            if (m.timeline() != null) out.add(m);
+        }
+        return out;
+    }
+
+    /** layers の中に fx_add を持つものがあれば展開した一覧、無ければそのまま。 */
+    public static List<TextMeta> expandAll(List<TextMeta> layers) {
+        boolean any = false;
+        for (TextMeta m : layers) if (!m.fxAdd.isEmpty()) { any = true; break; }
+        if (!any) return layers;
+        List<TextMeta> out = new ArrayList<>(layers.size() + 2);
+        for (TextMeta m : layers) out.addAll(m.expand());
+        return out;
+    }
     /** 本文(base)を保持する必要があるか(ルビ、または shuffle のように他の文字を参照する演出)。 */
     public boolean needsBase() { return wantsBase; }
     /** 不透明度・縁取り・にじみ・上付き下付き・傍点・線の種類のいずれかを持つか(演出の有無に関係なく描画に反映される)。 */
@@ -114,6 +158,7 @@ public final class TextMeta {
         b.delay = delay; b.repeat = repeat; b.extras.putAll(extras);
         b.opacity = opacity; b.outline = outline; b.blur = blur; b.script = script; b.emphasis = emphasis;
         b.underlineStyle = underlineStyle; b.strikeStyle = strikeStyle; b.link = link; b.forceColor = forceColor;
+        b.outlineWidth = outlineWidth; b.intensity = intensity; b.fxAdd.addAll(fxAdd);
         return b;
     }
 
@@ -142,6 +187,9 @@ public final class TextMeta {
         if (o.strikeStyle != 0) b.strikeStyle = o.strikeStyle;
         if (o.link != null) b.link = o.link;
         if (o.forceColor) b.forceColor = true;
+        if (o.outlineWidth != GlyphState.DEFAULT_OUTLINE_WIDTH) b.outlineWidth = o.outlineWidth;
+        if (o.intensity != 1f) b.intensity = o.intensity;
+        for (String a : o.fxAdd) if (b.fxAdd.size() < MAX_FX_ADD) b.fxAdd.add(a);     // 定義側の fx_add に、参照側の fx_add を足す
         b.styleKey = null;
         return b.build();
     }
@@ -161,7 +209,7 @@ public final class TextMeta {
 
     public boolean isEmpty() {
         return color < 0 && size == 1f && font == null && flags == 0 && ruby == null && fx == null && styleKey == null
-                && !statics && link == null;
+                && !statics && link == null && fxAdd.isEmpty();
     }
     /** vanilla では表現できない要素(size/ruby/演出)を含むか */
     public boolean needsCustomRender() { return custom; }
@@ -189,7 +237,11 @@ public final class TextMeta {
     /** vanilla部分 + (独自要素があれば)insertion に符号化したもの。単一レイヤ用。 */
     public Style toStyle() {
         Style s = vanillaStyle();
-        return custom ? s.withInsertion(TextMetaCodec.encode(this)) : s;
+        List<TextMeta> custom = null;
+        for (TextMeta m : expand()) {                        // fx_add があれば、別レイヤに展開して重ねる
+            if (m.custom) { if (custom == null) custom = new ArrayList<>(); custom.add(m); }
+        }
+        return custom == null ? s : s.withInsertion(TextMetaCodec.encodeStack(custom));
     }
 
     @Override public boolean equals(Object o) {
@@ -202,7 +254,8 @@ public final class TextMeta {
                 && delay == t.delay && repeat == t.repeat && extras.equals(t.extras)
                 && opacity == t.opacity && outline == t.outline && blur == t.blur && script == t.script
                 && emphasis == t.emphasis && underlineStyle == t.underlineStyle && strikeStyle == t.strikeStyle
-                && Objects.equals(link, t.link) && forceColor == t.forceColor;
+                && Objects.equals(link, t.link) && forceColor == t.forceColor
+                && outlineWidth == t.outlineWidth && intensity == t.intensity && fxAdd.equals(t.fxAdd);
     }
     @Override public int hashCode() { return hash; }
 
@@ -226,6 +279,9 @@ public final class TextMeta {
         int script, emphasis, underlineStyle, strikeStyle;
         String link;
         boolean forceColor;
+        float outlineWidth = GlyphState.DEFAULT_OUTLINE_WIDTH;
+        float intensity = 1f;
+        final List<String> fxAdd = new ArrayList<>();
         final Map<String, String> extras = new TreeMap<>();
 
         public Builder color(int rgb) { color = rgb & 0xFFFFFF; return this; }
@@ -258,6 +314,15 @@ public final class TextMeta {
         public Builder stagger(float v) { if (Float.isFinite(v)) stagger = Mth.clamp(v, 0f, 5f); return this; }
         public Builder delay(float v) { if (Float.isFinite(v)) delay = Mth.clamp(v, 0f, 3600f); return this; }
         public Builder repeat(int v) { repeat = Mth.clamp(v, 0, 1000); return this; }
+        public Builder outlineWidth(float v) { if (Float.isFinite(v)) outlineWidth = Mth.clamp(v, 0.1f, 2f); return this; }
+        public Builder intensity(float v) { if (Float.isFinite(v)) intensity = Mth.clamp(v, 0f, 1f); return this; }
+        /** 別レイヤとして重ねる演出を1つ足す(空なら全部消す)。 */
+        public Builder addFx(@Nullable String spec) {
+            if (spec == null || spec.trim().isEmpty()) { fxAdd.clear(); return this; }
+            String v = spec.trim();
+            if (v.length() <= MAX_FX_LENGTH && fxAdd.size() < MAX_FX_ADD) fxAdd.add(v);
+            return this;
+        }
         public Builder opacity(float v) { if (Float.isFinite(v)) opacity = Mth.clamp(v, 0f, 1f); return this; }
         public Builder outline(int rgb) { outline = rgb < 0 ? -1 : (rgb & 0xFFFFFF); return this; }
         public Builder blur(float v) { if (Float.isFinite(v)) blur = Mth.clamp(v, 0f, 1f); return this; }
@@ -324,6 +389,9 @@ public final class TextMeta {
                 }
                 case "link", "url" -> link(value);
                 case "force_color", "override_color", "force" -> forceColor = truthy(value);
+                case "outline_width", "outline_size" -> { Float f = parseFloat(value); if (f != null) outlineWidth(f); }
+                case "intensity", "strength" -> { Float f = parseFloat(value); if (f != null) intensity(f); }
+                case "fx_add", "add_fx" -> addFx(value);
                 case "obfuscated", "magic" -> flag(OBFUSCATED, truthy(value));
                 case "format" -> {
                     if (value != null) for (String part : value.toLowerCase(Locale.ROOT).split("[|+\\s]+")) {

@@ -56,7 +56,7 @@ final class BuiltinEffects {
         reg("shatter", Shatter::new, "Break into pieces, scatter, then come back / 細かく分裂して散らばり、元に戻る",
                 "spread(px)=60 grid=6 fade=0..1 fall(px)=0 hold=0.2 back=1|0 time=2", "shatter(time=2.5)");
         reg("outline", OutlineFx::new, "Outline colour change / 縁取りの色の変化",
-                "from=none|color to=none|color time=1", "outline(from=none,to=red,time=1)");
+                "from=none|color to=none|color width(px)=0.5 time=1", "outline(from=none,to=red,time=1)");
         reg("wait", p -> new Wait(), "Do nothing for a while (use between steps) / 何もしない(演出の間に挟む)",
                 "time=1", "wait");
         reg("pulse", Pulse::new, "Characters swell (and shrink) / 文字が膨らんで戻る(拡大縮小)",
@@ -318,11 +318,15 @@ final class BuiltinEffects {
 
     /** 縁取りの色の変化。from が none なら、縁取りがだんだん現れる(to が none なら消える)。終了後は to が残る。 */
     private static final class OutlineFx implements TextEffect {
-        private final int from, to;
-        OutlineFx(EffectParams p) { from = p.color("from", -1); to = p.color("to", -1); }
+        private final int from, to; private final float width;
+        OutlineFx(EffectParams p) {
+            from = p.color("from", -1); to = p.color("to", -1);
+            width = p.has("width") ? Mth.clamp(p.num("width", GlyphState.DEFAULT_OUTLINE_WIDTH), 0.1f, 2f) : -1f;
+        }
         @Override public double defaultDuration() { return 1.0; }
         @Override public void apply(GlyphState o, int g, double t, double d) {
             float pr = Easing.smooth((float) (d > 0 ? t / d : 1.0));
+            if (width > 0f) o.outlineWidth = width;
             if (from >= 0 && to >= 0) {
                 o.outline = Fade.lerp(from, to, pr);
             } else if (to >= 0) {

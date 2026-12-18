@@ -73,6 +73,7 @@ public final class DemoScreen extends Screen {
             {"ruby", "ruby=かんじ   ruby_size=0.8", "", "{{漢字}ruby=かんじ}"},
             {"opacity", "opacity=0.5", "0 - 1", "{{Sample あいう}opacity=0.5}"},
             {"outline", "outline=red", "colour name or #RRGGBB", "{{Sample あいう}outline=red}"},
+            {"outline_width", "outline=red  outline_width=1", "0.1 - 2 px (default 0.5)", "{{Sample あいう}outline=red,outline_width=1}"},
             {"blur", "blur=0.8", "0 - 1", "{{Sample あいう}blur=0.8}"},
             {"script", "sup   sub", "", "x{{2}sup}   H{{2}sub}O"},
             {"emphasis", "emphasis=dot   emphasis=circle", "", "{{重要}emphasis=dot} {{重要}emphasis=circle}"},
@@ -82,6 +83,8 @@ public final class DemoScreen extends Screen {
             {"force_color", "color=gold,force_color", "for key styles (key_styles)", "{{Sample あいう}color=gold,force_color}"},
             {"random", "random=0.15  every=1.2  lasts=0.6", "add to any effect, inside the parentheses", "{{Random spin on some characters}fx=spin(turns=1,random=0.2,every=1.2,lasts=0.6)}"},
             {"fx", "fx=wave   fx=\"fade(...) spin(...)\"", "see the Effects tab", "{{Sample あいう}fx=wave}"},
+            {"fx_add", "fx=wave  fx_add=glitch(chance=0.4)", "up to 4; also works with metadata_key", "{{Sample あいう}fx=wave,fx_add=glitch(chance=0.4,length=0.4)}"},
+            {"intensity", "intensity=0.5", "0 - 1", "{{Sample あいう}fx=wave(amp=3),intensity=0.5}"},
             {"timing", "cooldown=1~2   stagger=0.1   delay=1   repeat=3", "seconds, used together with fx", "{{Sample あいう}fx=wave,cooldown=1~2,stagger=0.1}"},
             {"metadata_key", "metadata_key=NAME", "see the Styles tab", null},
     };

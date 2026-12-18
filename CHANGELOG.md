@@ -2,6 +2,13 @@
 
 Versioning: bug fixes +0.0.1, new features +0.1.
 
+## 0.12.0
+- Added: `fx_add` to layer another effect on top of a style (for example on top of a `metadata_key` style) without redefining it.
+- Added: `intensity` to weaken the effects of a single style. It is multiplied with the `effectIntensity` setting.
+- Added: `outline_width` (and `width` for the `outline` effect). Outlines are now thinner by default (0.5 px).
+- Fixed: outlines were drawn in the text colour, which made the text look thick and squashed, with or without Modern UI.
+- Fixed: effects on entity names (boss bars, name tags above heads, death messages) disappeared. They are kept now; shift-click on such a name still inserts the entity's UUID, except on the text styled by textmeta.
+
 ## 0.11.0
 - Added: `glitch` effect (garbled characters at random moments; set how often and how long).
 - Added: `pulse` effect (characters swell and shrink; set size, speed and per-character delay).

@@ -7,8 +7,8 @@ import javax.annotation.Nullable;
  * 「入力」と書かれた項目はエフェクトが読むだけ。それ以外は書き込み用。
  */
 public final class GlyphState {
-    /** 縁取りの太さ(px)の既定値。1文字の線の太さ(1px)の半分で、細めに縁取る。 */
-    public static final float DEFAULT_OUTLINE_WIDTH = 0.5f;
+    /** 縁取りの太さ(px)の既定値。vanilla の光るインクや Fantasy Ending の §: §; と同じ、周囲8方向に1pxずつ。 */
+    public static final float DEFAULT_OUTLINE_WIDTH = 1.0f;
 
     /** 位置オフセット(px) */
     public float dx, dy;
@@ -57,6 +57,8 @@ public final class GlyphState {
     /** 下線/取り消し線の種類(0=標準 1=二重線 2=破線 3=点線)。(静的な指定用) */
     public int underline, strike;
 
+    /** 入力: 実時間(秒)。繰り返し(クールタイム)で巻き戻らない。random の continuous=1 が使う。 */
+    public double clock;
     /** 入力: この文字の元の色(0xRRGGBB)。色変化エフェクトの「無色」基準。 */
     public int baseColor = 0xFFFFFF;
     /** 入力: この文字の元のコードポイント。 */
@@ -71,7 +73,7 @@ public final class GlyphState {
         color = -1; outline = -1; outlineAlpha = 1f; outlineWidth = DEFAULT_OUTLINE_WIDTH; blur = 0f; obfuscated = false; cp = -1; cp2 = -1; blend = 1f;
         shatter = 0f; shatterSpread = 0f; shatterFade = 0f; shatterFall = 0f; shatterGrid = 0; shatterSeed = 0;
         emphasis = 0; emphasisBelow = false; link = false; underline = 0; strike = 0;
-        baseColor = 0xFFFFFF; origCp = -1; layerBase = null; layerSize = 1f;
+        clock = 0; baseColor = 0xFFFFFF; origCp = -1; layerBase = null; layerSize = 1f;
     }
 
     /** 位置・形が変わるか(行列の変形が必要か)。 */

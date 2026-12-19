@@ -29,8 +29,12 @@ public final class GlyphHooks {
     private static final Matrix4f RUBY = new Matrix4f();
     private static final Matrix4f EMPH = new Matrix4f();
     private static final Matrix4f HALO = new Matrix4f();
-    /** 縁取り・にじみを、本体の文字よりわずかに奥へ描く量(vanilla の影の 0.03 の半分)。 */
-    private static final float HALO_DEPTH = -0.015f;
+    /**
+     * vanilla の文字の描画で、縁取り・にじみを本体よりわずかに奥へ置く量(影の 0.03 の半分)。
+     * vanilla は本体の描画に影のぶん(+0.03)の奥行きを足すので、その手前の基準位置(背景と同じ奥行き)より手前に収まる。
+     * Modern UI など、本体を基準の奥行きのまま描く側では 0 にする(負にすると、ツールチップの背景の奥に隠れて縁取りが消える)。
+     */
+    public static final float HALO_DEPTH = -0.015f;
     private static final GlyphState STATE = new GlyphState();
     /** 縁取り・にじみ用: 周囲8方向。 */
     private static final float[][] RING = {{-1f, 0f}, {1f, 0f}, {0f, -1f}, {0f, 1f}, {-1f, -1f}, {1f, -1f}, {-1f, 1f}, {1f, 1f}};
@@ -212,9 +216,9 @@ public final class GlyphHooks {
      * @param a        本体の不透明度(0〜1)
      */
     public static void drawHalo(Font font, FormattedCharSequence glyph, float x, float y, Matrix4f basePose,
-                                MultiBufferSource buf, Font.DisplayMode mode, int light, int mainRgb, float a, GlyphState st) {
-        // 縁取りは1文字ずつ描くので、後ろの文字の縁取りが前の文字の本体を欠かないよう、深度でも本体より奥に置く
-        Matrix4f pose = HALO.set(basePose).translate(0f, 0f, HALO_DEPTH);
+                                MultiBufferSource buf, Font.DisplayMode mode, int light, int mainRgb, float a, GlyphState st, float depth) {
+        // 縁取りは1文字ずつ描くので、後ろの文字の縁取りが前の文字の本体を欠かないよう、(vanilla では)深度でも本体より奥に置く
+        Matrix4f pose = depth != 0f ? HALO.set(basePose).translate(0f, 0f, depth) : basePose;
         if (st.blur > 0f) {
             float b = Math.min(st.blur, 1f);
             float r = 0.5f + 0.75f * b;

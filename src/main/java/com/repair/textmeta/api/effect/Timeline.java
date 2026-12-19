@@ -131,6 +131,7 @@ public final class Timeline {
 
     /** @param now 秒(単調増加) */
     public void evaluate(GlyphState out, int glyph, double now) {
+        out.clock = now;
         if (Double.isNaN(anchor) || now - lastSeen > REANCHOR_GAP) {
             anchor = now; cycle = 0; cycleStart = 0;
         }

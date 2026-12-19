@@ -62,7 +62,7 @@ final class BuiltinEffects {
         reg("pulse", Pulse::new, "Characters swell (and shrink) / 文字が膨らんで戻る(拡大縮小)",
                 "speed(Hz)=0.8 amp=0.3 phase(per glyph)=0.4 shrink=0|1 time", "pulse(speed=0.8,amp=0.3)");
         reg("glitch", Glitch::new, "Garbled characters at random moments / ランダムな文字がランダムな瞬間に文字化けする",
-                "interval(sec)=1.6 chance=0.2 length(sec)=0.25 speed(changes/s)=20 pool=auto|latin|digit|kana|kanji", "glitch(interval=1.6,chance=0.2)");
+                "interval(sec)=1.6 chance=0.2 length(sec)=0.25 speed(changes/s)=20 pool=auto|latin|digit|kana|kanji continuous=0|1", "glitch(interval=1.6,chance=0.2)");
     }
 
     // ------------------------------------------------------------------ 新しい演出
@@ -79,7 +79,11 @@ final class BuiltinEffects {
         return h;
     }
 
-    /** 立体回転。axis=y なら縦の軸まわり(左右が縮む)、axis=x なら横の軸まわり(上下が縮む)。裏返しにはならない。 */
+    /**
+     * 立体回転。axis=y なら縦の軸まわり(左右が縮む)、axis=x なら横の軸まわり(上下が縮む)。裏返しにはならない。
+     * 終了後は必ず元の幅に戻る(途中の角度で止まって、文字が縮んだままにならない)。
+     * turns を使わず time だけで止める場合は、終わりがちょうど半回転の整数倍になるよう、回る速さを少しだけ調整する(終わりで急に戻らないため)。
+     */
     private static final class Flip implements TextEffect {
         private final float turns, speed, sign; private final boolean smooth, vertical;
         Flip(EffectParams p) {
@@ -96,14 +100,18 @@ final class BuiltinEffects {
                 double pr = d > 0 ? Math.min(t / d, 1.0) : 1.0;
                 return sign * TAU * turns * (smooth ? Easing.smooth((float) pr) : pr);
             }
+            if (!Double.isInfinite(d) && d > 0) {              // time で止める: 終わりが半回転の整数倍になるようにそろえる
+                double halves = Math.max(1.0, Math.rint(2.0 * speed * d));
+                return sign * Math.PI * halves * Math.min(t / d, 1.0);
+            }
             return sign * TAU * speed * t;
         }
-        private void put(GlyphState o, double angle) {
-            float k = Math.max(0.02f, (float) Math.abs(Math.cos(angle)));
+        @Override public void apply(GlyphState o, int g, double t, double d) {
+            float k = Math.max(0.02f, (float) Math.abs(Math.cos(angle(t, d))));
+            if (k > 0.998f) return;                             // ほぼ正面: 縮めない(わずかな潰れを残さない)
             if (vertical) o.flipY *= k; else o.flipX *= k;
         }
-        @Override public void apply(GlyphState o, int g, double t, double d) { put(o, angle(t, d)); }
-        @Override public void applyEnd(GlyphState o, int g, double d) { put(o, angle(d, d)); }
+        // applyEnd は何もしない = 終了後は元の幅に戻る
     }
 
     /** §k のように、再生している間だけ文字をランダムな文字に崩す。 */
@@ -364,8 +372,9 @@ final class BuiltinEffects {
      * speed 回/秒で別の文字に変わり続ける。
      */
     private static final class Glitch implements TextEffect {
-        private final double interval, length, chance, speed; private final String pool;
+        private final double interval, length, chance, speed; private final String pool; private final boolean continuous;
         Glitch(EffectParams p) {
+            continuous = p.flag("continuous", p.flag("keep", false));
             interval = Math.max(0.1, p.num("interval", 1.6f));
             length = Math.max(0.05, Math.min(interval, p.num("length", 0.25f)));
             chance = Math.max(0.0, Math.min(1.0, p.num("chance", 0.2f)));
@@ -376,7 +385,7 @@ final class BuiltinEffects {
         @Override public void apply(GlyphState o, int g, double t, double d) {
             int orig = o.origCp;
             if (orig <= 32 || Character.isWhitespace(orig)) return;
-            double local = RandomGate.window(g, t, interval, chance, length);
+            double local = RandomGate.window(g, continuous ? o.clock : t, interval, chance, length);
             if (local < 0) return;
             long h = RandomGate.mix((long) (local * speed) * 1031L + g * 31L + 5L);
             String set = switch (pool == null ? "auto" : pool) {

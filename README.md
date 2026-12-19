@@ -21,7 +21,7 @@ Put quotes around values that contain `,` `}` or spaces: `ruby="a,b"`. Commas in
 | size | `size=2` (0.25 to 4) | multiplied when nested |
 | ruby (rubi), ruby_size | `ruby=かんじ` `ruby_size=0.8` | applies to the whole group |
 | opacity | `opacity=0.5` | 0 to 1 |
-| outline, outline_width | `outline=red` `outline_width=1` | outline colour, and its thickness in px (0.1 to 2, default 0.5) |
+| outline, outline_width | `outline=red` `outline_width=1` | outline colour (8 directions, drawn under the text like the vanilla glow ink), and its thickness in px (0.1 to 2, default 1) |
 | blur | `blur=0.8` | ink bleed (0 to 1) |
 | sup / sub | `sup` `sub` | superscript / subscript |
 | emphasis | `emphasis=dot` `emphasis=circle` | emphasis dots (below the text when ruby is used) |
@@ -71,9 +71,9 @@ Notes:
 - `swap` shows the new text in the same slots as the original, so keep the length similar. `,` `(` `)` `=` cannot be used in the text.
 - `shuffle` works on up to 64 characters per group.
 - `smooth=0.4` on `shuffle` / `swap` cross-fades the change instead of switching instantly.
-- Any effect can run only on random characters at random moments: add `random=0.15` (chance per character), `every=1.2` (seconds between draws) and `lasts=0.6` (seconds each time). Example: `spin(turns=1,random=0.15,every=1.2,lasts=0.6)`.
+- Any effect can run only on random characters at random moments: add `random=0.15` (chance per character), `every=1.2` (seconds between draws) and `lasts=0.6` (seconds each time). Example: `spin(turns=1,random=0.15,every=1.2,lasts=0.6)`. Add `continuous=1` to base the draws on real time, so each repeat (cooldown) picks different characters instead of the same ones.
 - `shatter(fall=250,fade=1,back=0)` makes the pieces fall away and fade out.
-- `flip` squashes the text instead of mirroring it.
+- `flip` squashes the text instead of mirroring it, and always returns to the full width when it ends.
 
 ### Named styles (`metadata_key`)
 
@@ -111,6 +111,8 @@ Style any translatable text with `assets/textmeta/key_styles.json`, or with any 
 - The single file is applied first, then the files in the folder in path order. Later definitions win.
 - Add `"_requires": ["create"]` to a file to load it only when those mods are installed (`"_requires_any"` = at least one, `"_excludes"` = none of them). Keys starting with `_` are not definitions.
 - Text that already has its own colour keeps it unless you add `force_color`.
+- Short forms: `"#A0522D"` sets only a colour, and a defined style name can be written without `metadata_key=`. So with a style `wood` (a shared motion) you can write one short line per key: `"item.minecraft.oak_planks": "wood,#C8A165"`.
+- Advancements: `"@advancement:task"`, `"@advancement:goal"` and `"@advancement:challenge"` style the titles of every advancement of that type (add `:description` for the descriptions, e.g. `"@advancement:challenge:description"`). An exact key or a wildcard still wins.
 
 Markup inside lang values (`"key": "{{text}fx=wave}"`) also works.
 

@@ -34,7 +34,7 @@
   "textmeta.effect.textmeta.rainbow.name": "Rainbow",
   "textmeta.effect.textmeta.rainbow.desc": "Rainbow colour (pastel by default)",
   "textmeta.effect.textmeta.flip.name": "3D turn",
-  "textmeta.effect.textmeta.flip.desc": "Turns toward/away from you (axis x or y); squashes instead of mirroring",
+  "textmeta.effect.textmeta.flip.desc": "Turns toward/away from you (axis x or y); squashes instead of mirroring and always returns to full width",
   "textmeta.effect.textmeta.obfuscate.name": "Obfuscate",
   "textmeta.effect.textmeta.obfuscate.desc": "Obfuscated look (random glyphs), only while the step plays",
   "textmeta.effect.textmeta.scramble.name": "Scramble",
@@ -99,11 +99,15 @@
   "textmeta.demo.key.force_color.name": "Force colour",
   "textmeta.demo.key.force_color.desc": "In translation key styles, use this colour even if the text already has one",
   "textmeta.demo.key.random.name": "Random characters only",
-  "textmeta.demo.key.random.desc": "Add to any effect: plays on random characters at random moments",
+  "textmeta.demo.key.random.desc": "Add to any effect: plays on random characters at random moments; continuous=1 keeps the draws from repeating each cycle",
   "textmeta.demo.key.outline_width.name": "Outline thickness",
-  "textmeta.demo.key.outline_width.desc": "Thickness of the outline in px (0.1 - 2, default 0.5)",
+  "textmeta.demo.key.outline_width.desc": "Thickness of the outline in px (0.1 - 2, default 1)",
   "textmeta.demo.key.fx_add.name": "Add an effect",
   "textmeta.demo.key.fx_add.desc": "Layers another effect on top of the style's own effects (up to 4)",
   "textmeta.demo.key.intensity.name": "Effect strength",
-  "textmeta.demo.key.intensity.desc": "Weakens this style's effects (0 - 1); multiplied with the effectIntensity setting"
+  "textmeta.demo.key.intensity.desc": "Weakens this style's effects (0 - 1); multiplied with the effectIntensity setting",
+  "textmeta.demo.key.shorthand.name": "Short forms",
+  "textmeta.demo.key.shorthand.desc": "#RRGGBB sets only a colour; a defined style name needs no metadata_key= (for example wood,#A0522D)",
+  "textmeta.demo.key.advancement.name": "Advancement types",
+  "textmeta.demo.key.advancement.desc": "In key_styles: @advancement:task / goal / challenge style all titles of that type (add :description for descriptions)"
 }

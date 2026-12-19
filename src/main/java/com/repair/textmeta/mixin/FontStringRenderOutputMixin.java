@@ -135,7 +135,7 @@ public abstract class FontStringRenderOutputMixin {
                     one = FormattedCharSequence.codepoint(dcp, plain);
                     if (st.outline >= 0 || st.blur > 0f) {
                         GlyphHooks.drawHalo(font, FormattedCharSequence.codepoint(dcp, GlyphHooks.haloStyle(ds)), x0, this.y, this.pose,
-                                this.bufferSource, this.mode, this.packedLightCoords, rgb, alpha, st);
+                                this.bufferSource, this.mode, this.packedLightCoords, rgb, alpha, st, GlyphHooks.HALO_DEPTH);
                     }
                 }
                 boolean shattered = false;

@@ -34,7 +34,7 @@
   "textmeta.effect.textmeta.rainbow.name": "虹色",
   "textmeta.effect.textmeta.rainbow.desc": "虹色(既定は淡め)",
   "textmeta.effect.textmeta.flip.name": "立体回転",
-  "textmeta.effect.textmeta.flip.desc": "手前・奥へ回る(軸は x / y)。裏返しにはならず縮んで見える",
+  "textmeta.effect.textmeta.flip.desc": "手前・奥へ回る(軸は x / y)。裏返しにはならず縮んで見え、終わると必ず元の幅に戻る",
   "textmeta.effect.textmeta.obfuscate.name": "文字化け",
   "textmeta.effect.textmeta.obfuscate.desc": "文字が崩れて見える(obfuscated と同じ見た目)。再生している間だけ",
   "textmeta.effect.textmeta.scramble.name": "ランダム文字",
@@ -99,11 +99,15 @@
   "textmeta.demo.key.force_color.name": "色の強制",
   "textmeta.demo.key.force_color.desc": "翻訳キー定義で、文字に元から付いている色よりもこの色を優先する",
   "textmeta.demo.key.random.name": "ランダムな文字だけ",
-  "textmeta.demo.key.random.desc": "どの演出にも付けられる。ランダムな文字に、ランダムなタイミングで再生する",
+  "textmeta.demo.key.random.desc": "どの演出にも付けられる。ランダムな文字に、ランダムなタイミングで再生する。continuous=1 で繰り返しのたびに同じ文字が選ばれ続けるのを避ける",
   "textmeta.demo.key.outline_width.name": "縁取りの太さ",
-  "textmeta.demo.key.outline_width.desc": "縁取りの太さ(px)。0.1〜2、既定は 0.5",
+  "textmeta.demo.key.outline_width.desc": "縁取りの太さ(px)。0.1〜2、既定は 1",
   "textmeta.demo.key.fx_add.name": "演出を重ねる",
   "textmeta.demo.key.fx_add.desc": "そのスタイルの演出に、別の演出をもう1つ重ねる(最大4つ)",
   "textmeta.demo.key.intensity.name": "演出の強さ",
-  "textmeta.demo.key.intensity.desc": "そのスタイルの演出を弱める(0〜1)。設定の effectIntensity と掛け合わされる"
+  "textmeta.demo.key.intensity.desc": "そのスタイルの演出を弱める(0〜1)。設定の effectIntensity と掛け合わされる",
+  "textmeta.demo.key.shorthand.name": "短い書き方",
+  "textmeta.demo.key.shorthand.desc": "#RRGGBB は色だけの指定。定義済みのスタイル名は metadata_key= なしで書ける(例: wood,#A0522D)",
+  "textmeta.demo.key.advancement.name": "実績の種類",
+  "textmeta.demo.key.advancement.desc": "key_styles で @advancement:task / goal / challenge と書くと、その種類の実績のタイトルにまとめて掛かる(:description で説明文)"
 }

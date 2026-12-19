@@ -35,6 +35,8 @@ public final class TextMetaApi {
     private static volatile Language markupLang;
     private static volatile Map<String, TextMeta> keyStyles = Map.of();
     private static volatile List<KeyPattern> keyPatterns = List.of();
+    /** "@advancement:..." の定義(実績の種類ごとの一括指定)があるか。無ければ実績の判定を省く。 */
+    private static volatile boolean advancementStyles;
     /** ワイルドカードの照合結果の記憶(翻訳キー → TextMeta / NONE)。定義の再読み込みで破棄。 */
     private static final Map<String, Object> KEY_CACHE = new ConcurrentHashMap<>();
     private static final Object NONE = new Object();
@@ -142,6 +144,9 @@ public final class TextMetaApi {
         pats.sort((a, b) -> Integer.compare(a.literal(), b.literal()));
         keyStyles = Map.copyOf(exact);
         keyPatterns = List.copyOf(pats);
+        boolean adv = false;
+        for (String k : exact.keySet()) if (k.startsWith("@advancement:")) { adv = true; break; }
+        advancementStyles = adv;
         KEY_CACHE.clear();
     }
 
@@ -151,14 +156,29 @@ public final class TextMetaApi {
         TextMeta m = keyStyles.get(key);
         if (m != null) return m;
         List<KeyPattern> pats = keyPatterns;
-        if (pats.isEmpty()) return null;
-        Object c = KEY_CACHE.get(key);
-        if (c != null) return c == NONE ? null : (TextMeta) c;
-        TextMeta found = null;
-        for (KeyPattern p : pats) if (p.regex().matcher(key).matches()) found = p.meta();
-        if (KEY_CACHE.size() > 8192) KEY_CACHE.clear();
-        KEY_CACHE.put(key, found == null ? NONE : found);
-        return found;
+        if (!pats.isEmpty()) {
+            Object c = KEY_CACHE.get(key);
+            if (c != null) {
+                if (c != NONE) return (TextMeta) c;
+            } else {
+                TextMeta found = null;
+                for (KeyPattern p : pats) if (p.regex().matcher(key).matches()) found = p.meta();
+                if (KEY_CACHE.size() > 8192) KEY_CACHE.clear();
+                KEY_CACHE.put(key, found == null ? NONE : found);
+                if (found != null) return found;
+            }
+        }
+        // 実績の種類ごとの一括指定。実績の表示情報は後から届くので、結果は記憶しない
+        if (advancementStyles) {
+            String t = AdvancementTypes.titleType(key);
+            if (t != null) {
+                m = keyStyles.get("@advancement:" + t);
+                if (m != null) return m;
+            }
+            t = AdvancementTypes.descriptionType(key);
+            if (t != null) return keyStyles.get("@advancement:" + t + ":description");
+        }
+        return null;
     }
 
     // ---------------------------------------------------------------- 変換

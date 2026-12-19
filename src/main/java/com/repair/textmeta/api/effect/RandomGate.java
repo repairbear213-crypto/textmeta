@@ -4,25 +4,29 @@ package com.repair.textmeta.api.effect;
  * どの演出にも付けられる「ランダムな文字だけ・ランダムなタイミングだけ」の指定。
  * 演出のパラメータに random=確率 を足すと有効になる(every=判定の間隔(秒)、lasts=1回の長さ(秒))。
  *   例: spin(turns=1,random=0.15,every=1.2,lasts=0.6)  … 1.2秒ごとに、各文字が15%の確率で0.6秒だけ1回転する
+ * continuous=1(keep=1)を付けると、判定を実時間で行い、繰り返し(クールタイム)のたびに巻き戻らない。
+ *   色の変化などと組み合わせて繰り返すとき、毎回同じ文字が選ばれ続けるのを避けられる。
  * 各文字・各区間ごとに「やるかどうか」と「区間内のどこで始めるか」を決め、始まったら内側の演出へ
  * 0〜lasts の時間を渡す(終了後は何も残さず元に戻る)。乱数は文字の位置と区間番号から決まるので、フレームが変わってもちらつかない。
  */
 final class RandomGate implements TextEffect {
     private final TextEffect inner;
     private final double chance, every, lasts;
+    private final boolean continuous;
 
     RandomGate(TextEffect inner, EffectParams p) {
         this.inner = inner;
         chance = Math.max(0f, Math.min(1f, p.num("random", 0.15f)));
         every = Math.max(0.1f, p.num("every", 1.5f));
         lasts = Math.max(0.05, Math.min(every, p.num("lasts", 0.5f)));
+        continuous = p.flag("continuous", p.flag("keep", false));
     }
 
     @Override public double defaultDuration() { return Double.POSITIVE_INFINITY; }
 
     @Override
     public void apply(GlyphState o, int g, double t, double d) {
-        double local = window(g, t, every, chance, lasts);
+        double local = window(g, continuous ? o.clock : t, every, chance, lasts);
         if (local >= 0) inner.apply(o, g, local, lasts);
     }
 

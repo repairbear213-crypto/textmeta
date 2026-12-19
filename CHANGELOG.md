@@ -2,6 +2,14 @@
 
 Versioning: bug fixes +0.0.1, new features +0.1.
 
+## 0.13.0
+- Added: `"@advancement:task"`, `"@advancement:goal"` and `"@advancement:challenge"` in key styles, to style advancement titles by type (and `:description` for the descriptions).
+- Added: `continuous=1` for `random` (and `glitch`), so a repeat does not pick the same characters again.
+- Added: short forms in key styles: `"#A0522D"` (colour only) and a defined style name without `metadata_key=`, for example `"wood,#A0522D"`.
+- Changed: outlines are 1 px thick by default, the same look as the vanilla glow ink.
+- Fixed: outlines were not shown with Modern UI.
+- Fixed: `flip` could leave the text slightly squashed when it ended.
+
 ## 0.12.0
 - Added: `fx_add` to layer another effect on top of a style (for example on top of a `metadata_key` style) without redefining it.
 - Added: `intensity` to weaken the effects of a single style. It is multiplied with the `effectIntensity` setting.

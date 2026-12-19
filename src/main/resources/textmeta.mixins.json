@@ -12,6 +12,7 @@
     "SignEditScreenMixin",
     "FontOutlineMixin",
     "StringSplitterMixin",
+    "DisplayInfoMixin",
     "GuiGraphicsMixin"
   ],
   "injectors": {

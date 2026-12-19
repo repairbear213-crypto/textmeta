@@ -227,9 +227,9 @@ public final class LayeredTextRenderer {
                 int oc = outlineColor;
                 if (st.outline >= 0) {
                     if (outline) { if (st.outlineAlpha >= GlyphHooks.MIN_ALPHA) oc = (GlyphHooks.alphaByte(st.outlineAlpha) << 24) | (st.outline & 0xFFFFFF); }
-                    else GlyphHooks.drawHalo(font, FormattedCharSequence.codepoint(dcp, GlyphHooks.haloStyle(ds)), x, y, m, buf, mode, light, rgb, alpha, st);
+                    else GlyphHooks.drawHalo(font, FormattedCharSequence.codepoint(dcp, GlyphHooks.haloStyle(ds)), x, y, m, buf, mode, light, rgb, alpha, st, 0f);
                 } else if (st.blur > 0f && !outline) {
-                    GlyphHooks.drawHalo(font, FormattedCharSequence.codepoint(dcp, GlyphHooks.haloStyle(ds)), x, y, m, buf, mode, light, rgb, alpha, st);
+                    GlyphHooks.drawHalo(font, FormattedCharSequence.codepoint(dcp, GlyphHooks.haloStyle(ds)), x, y, m, buf, mode, light, rgb, alpha, st, 0f);
                 }
                 // 破片への分割は、文字の描画側(Modern UI)が通常の頂点の渡し方をしている場合だけ動く。失敗したら以後は薄くなる表現になる
                 boolean shattered = tiles && GlyphHooks.drawShatter(font, g, x, y, colorParam, m, buf, mode, light, st);

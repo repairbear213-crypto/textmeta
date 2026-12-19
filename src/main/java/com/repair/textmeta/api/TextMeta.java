@@ -413,7 +413,16 @@ public final class TextMeta {
                 case "stagger" -> { Float f = parseFloat(value); if (f != null) stagger(f); }
                 case "delay" -> { Float f = parseFloat(value); if (f != null) delay(f); }
                 case "repeat" -> { Float f = parseFloat(value); if (f != null) repeat(f.intValue()); }
-                default -> { if (value != null) extra(key, value); }
+                default -> {
+                    if (value != null) extra(key, value);
+                    else if (key.startsWith("#")) {                          // 短い書き方: 色だけ  "#A0522D"
+                        TextColor c = TextColor.parseColor(key);
+                        if (c != null) color(c.getValue());
+                    } else {                                                 // 短い書き方: 定義済みの名前付きスタイル  "wood"
+                        String name = StyleRegistry.normalize(key);
+                        if (name != null && StyleRegistry.get(name) != null) styleKey = name;
+                    }
+                }
             }
             return this;
         }

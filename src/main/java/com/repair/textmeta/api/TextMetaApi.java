@@ -42,7 +42,11 @@ public final class TextMetaApi {
     private static final Object NONE = new Object();
 
     /** "item.minecraft.netherite_*" のようなワイルドカードの翻訳キー定義。* は任意の文字列、? は任意の1文字。 */
-    private record KeyPattern(Pattern regex, TextMeta meta, int literal) {}
+    private record KeyPattern(String source, Pattern regex, TextMeta meta, int literal) {}
+
+    /** key_styles の "!パターン" による除外。only が null ならすべてのワイルドカード・実績の種類の指定から外し、指定があればそのワイルドカードだけから外す。 */
+    private record Exclusion(Pattern regex, @Nullable String only) {}
+    private static volatile List<Exclusion> keyExclusions = List.of();
 
     private TextMetaApi() {}
 
@@ -117,28 +121,54 @@ public final class TextMetaApi {
     }
 
     /**
+     * 既存の Component の文字に、演出を重ねる。body は {{…}…} の後半と同じ書式(例: "fx=wave,color=gold")、名前付きスタイルも書ける。
+     * 内側の Component が自分で持っている色・太字などはそのまま残る。内側が別の用途の insertion(エンティティの UUID など)を
+     * すでに持っている部分には、演出は付かない(その場合は文字を TextMetaApi.parse / styled で組み立てる)。
+     */
+    public static MutableComponent withMeta(Component c, String body) {
+        TextMeta m = TextMetaParser.parseMeta(body, true);
+        return m == null ? MutableComponent.create(ComponentContents.EMPTY).append(c) : withMeta(c, m);
+    }
+
+    /** 既存の Component の文字に、演出(メタデータ)を重ねる。 */
+    public static MutableComponent withMeta(Component c, TextMeta meta) {
+        MutableComponent out = MutableComponent.create(ComponentContents.EMPTY);
+        out.setStyle(meta.toStyle());
+        out.append(c);
+        return out;
+    }
+
+    /** 文字列 text に、演出を付けた Component を作る(text の中の {{ }} は解釈されず、そのままの文字になる)。 */
+    public static MutableComponent styled(String text, String body) {
+        return withMeta(Component.literal(text), body);
+    }
+
+    /**
      * 翻訳キー → メタデータ(リソースの key_styles から読み込まれる)。
      * キーに * や ? を含むものはワイルドカードとして扱う。完全一致が優先で、ワイルドカードどうしは
      * 固定部分(* ? 以外)が長いほうが優先、同じなら後に定義したほうが優先。
      */
-    public static void setKeyStyles(Map<String, TextMeta> map) {
+    public static void setKeyStyles(Map<String, TextMeta> map) { setKeyStyles(map, List.of()); }
+
+    /**
+     * @param exclusions 除外の一覧。各要素は {パターン, 対象のワイルドカード(無ければ null か空)}。
+     *                   パターンに一致するキーは、(対象のワイルドカードの、または全部の)ワイルドカードと実績の種類の指定から外れる。完全一致の定義は残る
+     */
+    public static void setKeyStyles(Map<String, TextMeta> map, List<String[]> exclusions) {
+        List<Exclusion> ex = new ArrayList<>();
+        for (String[] e : exclusions) {
+            String only = e.length > 1 && e[1] != null && !e[1].isBlank() ? e[1].trim() : null;
+            ex.add(new Exclusion(compileKey(e[0]), only));
+        }
+        keyExclusions = List.copyOf(ex);
         Map<String, TextMeta> exact = new java.util.HashMap<>();
         List<KeyPattern> pats = new ArrayList<>();
         for (Map.Entry<String, TextMeta> e : map.entrySet()) {
             String k = e.getKey();
             if (k.indexOf('*') < 0 && k.indexOf('?') < 0) { exact.put(k, e.getValue()); continue; }
-            StringBuilder re = new StringBuilder();
             int literal = 0;
-            StringBuilder lit = new StringBuilder();
-            for (int i = 0; i < k.length(); i++) {
-                char ch = k.charAt(i);
-                if (ch == '*' || ch == '?') {
-                    if (lit.length() > 0) { re.append(Pattern.quote(lit.toString())); lit.setLength(0); }
-                    re.append(ch == '*' ? ".*" : ".");
-                } else { lit.append(ch); literal++; }
-            }
-            if (lit.length() > 0) re.append(Pattern.quote(lit.toString()));
-            pats.add(new KeyPattern(Pattern.compile(re.toString()), e.getValue(), literal));
+            for (int i = 0; i < k.length(); i++) if (k.charAt(i) != '*' && k.charAt(i) != '?') literal++;
+            pats.add(new KeyPattern(k, compileKey(k), e.getValue(), literal));
         }
         // 優先度の低い順(固定部分が短い順。同じなら定義順のまま)に並べ、最後に一致したものを採用する
         pats.sort((a, b) -> Integer.compare(a.literal(), b.literal()));
@@ -148,6 +178,28 @@ public final class TextMetaApi {
         for (String k : exact.keySet()) if (k.startsWith("@advancement:")) { adv = true; break; }
         advancementStyles = adv;
         KEY_CACHE.clear();
+    }
+
+    /** "*" 任意の文字列、"?" 任意の1文字を含むキーの書き方を、正規表現にする。 */
+    private static Pattern compileKey(String k) {
+        StringBuilder re = new StringBuilder();
+        StringBuilder lit = new StringBuilder();
+        for (int i = 0; i < k.length(); i++) {
+            char ch = k.charAt(i);
+            if (ch == '*' || ch == '?') {
+                if (lit.length() > 0) { re.append(Pattern.quote(lit.toString())); lit.setLength(0); }
+                re.append(ch == '*' ? ".*" : ".");
+            } else lit.append(ch);
+        }
+        if (lit.length() > 0) re.append(Pattern.quote(lit.toString()));
+        return Pattern.compile(re.toString());
+    }
+
+    private static boolean excluded(@Nullable String patternSource, String key) {
+        for (Exclusion e : keyExclusions) {
+            if ((e.only() == null || e.only().equals(patternSource)) && e.regex().matcher(key).matches()) return true;
+        }
+        return false;
     }
 
     /** 翻訳キーに掛かる定義。完全一致、なければワイルドカード。無ければ null。 */
@@ -162,14 +214,14 @@ public final class TextMetaApi {
                 if (c != NONE) return (TextMeta) c;
             } else {
                 TextMeta found = null;
-                for (KeyPattern p : pats) if (p.regex().matcher(key).matches()) found = p.meta();
+                for (KeyPattern p : pats) if (p.regex().matcher(key).matches() && !excluded(p.source(), key)) found = p.meta();
                 if (KEY_CACHE.size() > 8192) KEY_CACHE.clear();
                 KEY_CACHE.put(key, found == null ? NONE : found);
                 if (found != null) return found;
             }
         }
         // 実績の種類ごとの一括指定。実績の表示情報は後から届くので、結果は記憶しない
-        if (advancementStyles) {
+        if (advancementStyles && !excluded(null, key)) {
             String t = AdvancementTypes.titleType(key);
             if (t != null) {
                 m = keyStyles.get("@advancement:" + t);
@@ -196,8 +248,20 @@ public final class TextMetaApi {
         return containsMarkup(c, depth) ? rebuild(c, depth) : c;
     }
 
+    /** このコンポーネント自身が、すでに textmeta の演出の情報(insertion)を持っているか。 */
+    private static boolean isOurs(Component c) {
+        String ins = c.getStyle().getInsertion();
+        return ins != null && ins.startsWith(TextMetaCodec.PREFIX);
+    }
+
     private static boolean ownMarkup(Component c, ComponentContents ct) {
-        if (ct instanceof LiteralContents lit) return lit.text().contains("{{") && !DONE.contains(c);
+        if (ct instanceof LiteralContents lit) {
+            if (DONE.contains(c)) return false;
+            String t = lit.text();
+            if (t.contains("{{")) return true;
+            // 文字の内容で演出を決めるルール(text_rules)。すでに演出の情報を持つ断片は、二重に処理しない
+            return !TextRules.isEmpty() && !isOurs(c) && TextRules.matches(t);
+        }
         if (ct instanceof TranslatableContents tc) {
             return (keyStyle(tc.getKey()) != null || templateHasMarkup(tc)) && !DONE.contains(c);
         }
@@ -229,7 +293,8 @@ public final class TextMetaApi {
 
         if (ct instanceof LiteralContents lit && own) {
             res = MutableComponent.create(ComponentContents.EMPTY);
-            res.append(parseCached(lit.text()));
+            String src = lit.text().contains("{{") ? lit.text() : TextRules.toMarkup(lit.text());
+            res.append(parseCached(src != null ? src : lit.text()));
         } else if (ct instanceof TranslatableContents tc) {
             Object[] args = tc.getArgs();
             Object[] na = new Object[args.length];

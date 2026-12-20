@@ -23,6 +23,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
@@ -46,6 +47,25 @@ public abstract class FontStringRenderOutputMixin {
     @Shadow @Final private Font.DisplayMode mode;
     @Shadow @Final private int packedLightCoords;
     @Shadow protected abstract void addEffect(BakedGlyph.Effect effect);
+
+    /**
+     * この描画を行っている Font。Jade の JadeFont のように、Font を継承して文字の幅や描かれる文字を変えているものがあるため、
+     * 縁取り・傍点・分割などで文字を描き直すときも、同じ Font を使う(別の Font で描くと、幅や省かれる文字が食い違う)。
+     * Jade の Mixin と同じ、コンストラクタ(外側の Font が先頭の引数)への注入で取得する。取得できなければ標準の Font を使う。
+     */
+    @Unique private Font textmeta$font;
+
+    @Inject(method = "<init>", at = @At("RETURN"), require = 0)
+    private void textmeta$captureFont(Font outer, MultiBufferSource buffer, float x, float y, int color, boolean shadow,
+                                      Matrix4f pose, Font.DisplayMode mode, int light, CallbackInfo ci) {
+        this.textmeta$font = outer;
+    }
+
+    @Unique
+    private Font textmeta$font() {
+        Font f = this.textmeta$font;
+        return f != null ? f : Minecraft.getInstance().font;
+    }
 
     @Unique private LayerRun[] textmeta$runs;     // 最初のカスタム文字まで null(通常文字には割り当てなし)
     @Unique private int textmeta$runN;
@@ -75,7 +95,7 @@ public abstract class FontStringRenderOutputMixin {
 
         // リンク: 画面の描画中なら、クリック判定用に位置を覚える(影の描画では重複するので除く)
         if (st.link && !this.dropShadow && LinkHits.active()) {
-            LinkHits.add(this.pose, this.x, this.y, GlyphHooks.advance(cp, style) * size * st.scale, 9f, style);
+            LinkHits.add(this.pose, this.x, this.y, GlyphHooks.advance(this.textmeta$font(), cp, style) * size * st.scale, 9f, style);
         }
 
         boolean moved = size != 1f || st.isTransforming();
@@ -86,8 +106,9 @@ public abstract class FontStringRenderOutputMixin {
         float s = size * st.scale;
         int dcp = st.cp >= 0 ? st.cp : cp;                           // 別の文字に差し替える演出(scramble / shuffle / swap)
         boolean subst = dcp != cp;
-        float slot = GlyphHooks.advance(cp, style);                  // 元の文字が占める幅(差し替えても行の送りは変えない)
-        float adv = subst ? GlyphHooks.advance(dcp, style) : slot;
+        Font actualFont = this.textmeta$font();
+        float slot = GlyphHooks.advance(actualFont, cp, style);      // 元の文字が占める幅(差し替えても行の送りは変えない)
+        float adv = subst ? GlyphHooks.advance(actualFont, dcp, style) : slot;
         if (subst) { st.dx += (slot - adv) * s * 0.5f; moved = true; }   // 元の幅の中央に置く
 
         float x0 = this.x;
@@ -118,13 +139,13 @@ public abstract class FontStringRenderOutputMixin {
         this.textmeta$busy = true;
         try {
             boolean extras = !shadowPass && (st.outline >= 0 || st.blur > 0f || st.emphasis != 0 || st.shatter > 0f || drawOld);
-            Font font = extras ? Minecraft.getInstance().font : null;
+            Font font = extras ? actualFont : null;
             int rgb = extras ? GlyphHooks.baseColor(ds, this.r, this.g, this.b, this.dimFactor) : 0;
             Style plain = extras ? ds.withInsertion(null) : null;
             // 切り替え前の文字(クロスフェード)。新しい文字の下に、中央をそろえて描く
             if (extras && drawOld) {
                 int cp2 = st.cp2;
-                float adv2 = GlyphHooks.advance(cp2, style);
+                float adv2 = GlyphHooks.advance(actualFont, cp2, style);
                 font.drawInBatch(FormattedCharSequence.codepoint(cp2, plain), x0 + (adv - adv2) * 0.5f, this.y,
                         (GlyphHooks.alphaByte(alpha2) << 24) | (rgb & 0xFFFFFF), false, this.pose,
                         this.bufferSource, this.mode, 0, this.packedLightCoords);

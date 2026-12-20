@@ -26,5 +26,6 @@ public final class ClientModEvents {
     public static void onReloadListeners(RegisterClientReloadListenersEvent e) {
         e.registerReloadListener(new ResourceStyleLoader());
         e.registerReloadListener(new TooltipLinesLoader());
+        e.registerReloadListener(new TextRulesLoader());
     }
 }

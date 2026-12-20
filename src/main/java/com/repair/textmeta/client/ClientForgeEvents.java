@@ -44,10 +44,16 @@ public final class ClientForgeEvents {
 
     /** 画面の描画中に描かれた link= の文字の位置を、クリック判定のために覚える(描画のたびに作り直す)。 */
     @SubscribeEvent
-    public static void onScreenRenderPre(ScreenEvent.Render.Pre e) { LinkHits.begin(); TextContext.setScreen(true); }
+    public static void onScreenRenderPre(ScreenEvent.Render.Pre e) {
+        LinkHits.begin();
+        net.minecraft.client.gui.screens.Screen s = e.getScreen();
+        boolean book = s instanceof net.minecraft.client.gui.screens.inventory.BookViewScreen
+                || s instanceof net.minecraft.client.gui.screens.inventory.BookEditScreen;
+        TextContext.setScreen(book ? TextContext.BOOK : TextContext.SCREEN);
+    }
 
     @SubscribeEvent
-    public static void onScreenRenderPost(ScreenEvent.Render.Post e) { LinkHits.end(); TextContext.setScreen(false); }
+    public static void onScreenRenderPost(ScreenEvent.Render.Post e) { LinkHits.end(); TextContext.setScreen(-1); }
 
     /** 演出を表示場所ごとに切り替えるための印(HUD の各パーツ)。 */
     @SubscribeEvent

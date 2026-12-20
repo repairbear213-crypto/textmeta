@@ -2,6 +2,16 @@
 
 Versioning: bug fixes +0.0.1, new features +0.1.
 
+## 0.14.0
+- Added: **Settings** tab in `/textmetademo` to turn effects on or off, change the strength, switch each place and each definition group.
+- Added: `text_rules` to style text by its content or number (text without translation keys, such as strings from other mods or book titles).
+- Added: `"!pattern"` in key styles to exclude keys from a wildcard (for example `*_stairs` except a few).
+- Added: `"_group"` and `"_intensity"` in a definition file, to switch a whole file off (`disabledGroups`) or weaken all of its effects.
+- Added: `TextMetaApi.withMeta` and `TextMetaApi.styled` for mods that want to put effects on existing text.
+- Added: Jade and Jade Addons support: effects work in the Jade tooltip, which is its own place (`jade`). Books are their own place (`book`).
+- Changed: definition files are applied by resource pack priority first. A higher-priority pack's `key_styles.json` overrides a lower pack's folder files (before, folder files always came after the single file).
+- Fixed: outlines looked jagged, mostly on the action bar. Their thickness is now always a whole number of screen pixels.
+
 ## 0.13.0
 - Added: `"@advancement:task"`, `"@advancement:goal"` and `"@advancement:challenge"` in key styles, to style advancement titles by type (and `:description` for the descriptions).
 - Added: `continuous=1` for `random` (and `glitch`), so a repeat does not pick the same characters again.

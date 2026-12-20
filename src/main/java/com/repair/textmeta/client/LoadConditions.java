@@ -33,6 +33,20 @@ final class LoadConditions {
         return true;
     }
 
+    /** "_group": グループ名(設定の disabledGroups でオフにできる)。無ければ null。 */
+    @javax.annotation.Nullable
+    static String group(JsonObject root) {
+        JsonElement g = root.get("_group");
+        return g != null && g.isJsonPrimitive() && !g.getAsString().isBlank() ? g.getAsString().trim() : null;
+    }
+
+    /** "_intensity": ファイル単位の演出の強さ(0〜1)。無ければ 1。 */
+    static double intensity(JsonObject root) {
+        JsonElement i = root.get("_intensity");
+        if (i == null || !i.isJsonPrimitive()) return 1.0;
+        try { return Math.max(0.0, Math.min(1.0, i.getAsDouble())); } catch (Exception e) { return 1.0; }
+    }
+
     private static List<String> ids(JsonElement e) {
         List<String> out = new ArrayList<>();
         if (e == null) return out;

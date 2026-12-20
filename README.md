@@ -108,13 +108,31 @@ Style any translatable text with `assets/textmeta/key_styles.json`, or with any 
 ```
 
 - `*` matches any text and `?` any single character. An exact key wins over a wildcard; between wildcards the one with more fixed characters wins.
-- The single file is applied first, then the files in the folder in path order. Later definitions win.
+- **Load order** (later definitions win): resource packs from the lowest to the highest priority; inside one pack, the single file (`key_styles.json`) first and then the files in the folder in path order. So a higher-priority pack's `key_styles.json` still overrides a lower pack's folder files, and a pack can always override its own single file from its folder.
+- `"!pattern": ""` removes the matching keys from every wildcard (and advancement type) style, for example `"!item.minecraft.petrified_*": ""` under `"item.minecraft.*_stairs"`. Put a wildcard in the value to remove them from that wildcard only. Exact keys are not affected.
+- Per file settings (keys starting with `_`): `"_group": "my_addon"` lets users switch the whole file off (setting `disabledGroups`, or the **Settings** tab of `/textmetademo`), and `"_intensity": 0.5` weakens every effect in the file (multiplied with each style's own `intensity`).
 - Add `"_requires": ["create"]` to a file to load it only when those mods are installed (`"_requires_any"` = at least one, `"_excludes"` = none of them). Keys starting with `_` are not definitions.
 - Text that already has its own colour keeps it unless you add `force_color`.
 - Short forms: `"#A0522D"` sets only a colour, and a defined style name can be written without `metadata_key=`. So with a style `wood` (a shared motion) you can write one short line per key: `"item.minecraft.oak_planks": "wood,#C8A165"`.
 - Advancements: `"@advancement:task"`, `"@advancement:goal"` and `"@advancement:challenge"` style the titles of every advancement of that type (add `:description` for the descriptions, e.g. `"@advancement:challenge:description"`). An exact key or a wildcard still wins.
 
 Markup inside lang values (`"key": "{{text}fx=wave}"`) also works.
+
+### Styling text by its content (`text_rules`)
+
+For text that has no translation key (strings built by other mods, numbers, book titles): `assets/textmeta/text_rules/<any folder>/<any name>.json`
+
+```json
+{
+  "_requires": ["somemod"],
+  "rules": [
+    { "match": "\\d+ ?/ ?\\d+", "style": "fx=wave,color=gold" },
+    { "match": "Damage: (\\d+)", "group": 1, "min": 10, "style": "color=red,fx=shake" }
+  ]
+}
+```
+
+`match` is a regular expression, `style` is written like a key style (named styles and `#colour` shortcuts work), `group` picks the part to style (default: the whole match), and `min` / `max` style it only when that part is a number in range. Earlier rules win where they overlap. Rules work on plain text only (not on text with `{{ }}` markup), and results are cached per string.
 
 ### Extra tooltip lines
 
@@ -126,10 +144,24 @@ Add lines to item tooltips from a resource pack: `assets/textmeta/tooltip_lines/
 
 Keys are item IDs or `#tags`; values are translation keys (one or a list). Lines are inserted after the item name, and key styles apply to them. `_requires` works here too.
 
+## For mod and add-on authors
+
+```java
+Component c = TextMetaApi.withMeta(existingComponent, "fx=wave,color=gold"); // add effects to an existing component
+Component s = TextMetaApi.styled("plain text", "fx=pulse");                  // effects on a plain string ({{ }} is not interpreted)
+```
+
+Text inside a component that already has its own insertion (for example entity names) can only be styled through key styles, which keep the insertion safe.
+
+## Jade, books and other places
+
+- **Jade / Jade Addons**: effects, ruby, outlines and key styles work in the Jade tooltip. Jade is its own place, `jade`, in the settings.
+- **Books**: written books and lecterns show `{{text}fx=...}` written in the pages. Book titles and other plain text can be styled with `text_rules`. Books are their own place, `book`.
+
 ## Commands
 
 - `/textmeta preview <markup>`, `/textmeta say <markup>` (op)
-- `/textmetademo` (client_side): **Editor** for free input (every preset is shown below, scroll with the mouse wheel), **Effects** to preview every effect (including those from other mods), **Keys** for the keys that work without effects, **Styles** to check resource pack styles
+- `/textmetademo` (client_side): **Editor** for free input (every preset is shown below, scroll with the mouse wheel), **Effects** to preview every effect (including those from other mods), **Keys** for the keys that work without effects, **Styles** to check resource pack styles, **Settings** to switch effects, strength, places and groups without editing the config file
 
 ## API
 
@@ -158,7 +190,7 @@ Requires JDK 17.
 
 ## Config (`config/textmeta-client.toml`)
 
-`animations`, `effectIntensity` (0 to 1; lower = subtler movement), `effectLocations.*` (`world`, `chat`, `tooltip`, `bossBar`, `title`, `actionBar`, `itemName`, `scoreboard`, `screen`: play effects only where you want), `rubyScale`, `markup.chat`, `markup.tooltip`, `markup.render`, `markup.tooltipRubySpacer`, `markup.signInput`
+`animations`, `effectIntensity` (0 to 1; lower = subtler movement), `effectLocations.*` (`world`, `chat`, `tooltip`, `bossBar`, `title`, `actionBar`, `itemName`, `scoreboard`, `screen`, `jade`, `book`: play effects only where you want), `disabledGroups` (names from `"_group"`; all of these can also be switched in the **Settings** tab of `/textmetademo`), `rubyScale`, `markup.chat`, `markup.tooltip`, `markup.render`, `markup.tooltipRubySpacer`, `markup.signInput`
 
 ## License
 

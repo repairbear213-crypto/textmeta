@@ -1,6 +1,7 @@
 package com.repair.textmeta.client;
 
 import com.repair.textmeta.api.StyleRegistry;
+import com.repair.textmeta.config.ClientConfig;
 import com.repair.textmeta.api.TextMetaApi;
 import com.repair.textmeta.api.TextMetaCodec;
 import com.repair.textmeta.api.effect.EffectInfo;
@@ -30,7 +31,7 @@ import java.util.Map;
  *       書式の例(中括弧を含む文字列)は、翻訳せずに String として描画する。
  */
 public final class DemoScreen extends Screen {
-    private enum Tab { EDITOR, EFFECTS, KEYS, STYLES }
+    private enum Tab { EDITOR, EFFECTS, KEYS, STYLES, SETTINGS }
 
     /** name は title の右に色付きで描く(空なら省略)。header は見出し。 */
     private record Entry(String title, String name, String line2, String line3, Component preview, boolean header) {
@@ -121,6 +122,7 @@ public final class DemoScreen extends Screen {
                 case EFFECTS -> "textmeta.demo.tab.effects";
                 case KEYS -> "textmeta.demo.tab.keys";
                 case STYLES -> "textmeta.demo.tab.styles";
+                case SETTINGS -> "textmeta.demo.tab.settings";
             };
             int w = Math.max(70, font.width(I18n.get(key)) + 16);
             Button b = Button.builder(Component.translatable(key), btn -> minecraft.setScreen(new DemoScreen(t)))
@@ -134,6 +136,73 @@ public final class DemoScreen extends Screen {
             case EFFECTS -> buildEffects();
             case KEYS -> buildKeys();
             case STYLES -> buildStyles();
+            case SETTINGS -> initSettings();
+        }
+    }
+
+    // ---------------------------------------------------------------- Settings タブ(設定ファイルを開かずに、全体・場所・グループごとのオン/オフと強さを切り替える)
+    private final List<Object[]> settingsLabels = new ArrayList<>();   // {文字列, y, 色(省略可)}
+
+    private void refreshSettings() { minecraft.setScreen(new DemoScreen(Tab.SETTINGS)); }
+
+    private void initSettings() {
+        settingsLabels.clear();
+        int x0 = 20, y = 36, fullW = width - 40;
+        String on = I18n.get("textmeta.demo.on"), off = I18n.get("textmeta.demo.off");
+        int half = (fullW - 4) / 2;
+        addRenderableWidget(Button.builder(Component.literal(I18n.get("textmeta.demo.settings.effects") + ": " + (ClientConfig.animations ? on : off)),
+                b -> { ClientConfig.setAnimations(!ClientConfig.animations); refreshSettings(); }).bounds(x0, y, half, 20).build());
+        float[] levels = {1f, 0.7f, 0.4f, 0.15f, 0f};
+        int cur = 0;
+        float best = Float.MAX_VALUE;
+        for (int i = 0; i < levels.length; i++) {
+            float d = Math.abs(levels[i] - ClientConfig.effectIntensity);
+            if (d < best) { best = d; cur = i; }
+        }
+        final int curLevel = cur;
+        addRenderableWidget(Button.builder(Component.literal(I18n.get("textmeta.demo.settings.intensity") + ": " + Math.round(ClientConfig.effectIntensity * 100f) + "%"),
+                b -> { ClientConfig.setEffectIntensity(levels[(curLevel + 1) % levels.length]); refreshSettings(); })
+                .bounds(x0 + half + 4, y, fullW - half - 4, 20).build());
+        y += 30;
+
+        settingsLabels.add(new Object[]{I18n.get("textmeta.demo.settings.places"), y});
+        y += 12;
+        int cols = Mth.clamp(fullW / 120, 1, 4);
+        int cellW = (fullW - (cols - 1) * 4) / cols;
+        for (int i = 0; i < TextContext.COUNT; i++) {
+            final int idx = i;
+            String name = I18n.get("textmeta.demo.place." + TextContext.NAMES[i]);
+            addRenderableWidget(Button.builder(Component.literal(name + ": " + (ClientConfig.effectLocations[i] ? on : off)),
+                    b -> { ClientConfig.setEffectLocation(idx, !ClientConfig.effectLocations[idx]); refreshSettings(); })
+                    .bounds(x0 + (i % cols) * (cellW + 4), y + (i / cols) * 22, cellW, 20).build());
+        }
+        y += ((TextContext.COUNT + cols - 1) / cols) * 22 + 8;
+
+        settingsLabels.add(new Object[]{I18n.get("textmeta.demo.settings.groups"), y});
+        y += 12;
+        List<String> groups = new ArrayList<>(DefinitionFiles.knownGroups());
+        if (groups.isEmpty()) {
+            settingsLabels.add(new Object[]{I18n.get("textmeta.demo.settings.nogroups"), y, 0x777777});
+        } else {
+            for (int i = 0; i < groups.size() && i < 24; i++) {
+                final String g = groups.get(i);
+                boolean enabled = !ClientConfig.disabledGroups.contains(g);
+                addRenderableWidget(Button.builder(Component.literal(font.plainSubstrByWidth(g, cellW - 36) + ": " + (enabled ? on : off)),
+                        b -> {
+                            ClientConfig.setGroupDisabled(g, enabled);       // 切り替えたら、定義を読み直して反映する
+                            ResourceStyleLoader.reloadNow();
+                            TextMetaCodec.clearCache();
+                            refreshSettings();
+                        }).bounds(x0 + (i % cols) * (cellW + 4), y + (i / cols) * 22, cellW, 20).build());
+            }
+        }
+    }
+
+    private void renderSettings(GuiGraphics g) {
+        g.drawString(font, font.plainSubstrByWidth(I18n.get("textmeta.demo.settings.guide"), width - 40), 20, 28 - 0, 0x999999);
+        for (Object[] l : settingsLabels) {
+            int color = l.length > 2 ? (Integer) l[2] : 0xFFD27F;
+            g.drawString(font, font.plainSubstrByWidth((String) l[0], width - 40), 20, (Integer) l[1], color);
         }
     }
 
@@ -248,7 +317,7 @@ public final class DemoScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         renderBackground(g);
-        if (tab == Tab.EDITOR) renderEditor(g); else renderList(g);
+        if (tab == Tab.EDITOR) renderEditor(g); else if (tab == Tab.SETTINGS) renderSettings(g); else renderList(g);
         super.render(g, mouseX, mouseY, partialTick);
     }
 

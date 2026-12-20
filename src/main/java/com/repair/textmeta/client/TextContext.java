@@ -11,28 +11,34 @@ import net.minecraft.resources.ResourceLocation;
  */
 public final class TextContext {
     public static final int WORLD = 0, CHAT = 1, TOOLTIP = 2, BOSSBAR = 3, TITLE = 4, ACTIONBAR = 5, ITEM_NAME = 6,
-            SCOREBOARD = 7, SCREEN = 8, COUNT = 9;
+            SCOREBOARD = 7, SCREEN = 8, JADE = 9, BOOK = 10, COUNT = 11;
     /** 設定ファイルのキー名(ClientConfig の [effectLocations])。 */
-    public static final String[] NAMES = {"world", "chat", "tooltip", "bossBar", "title", "actionBar", "itemName", "scoreboard", "screen"};
+    public static final String[] NAMES = {"world", "chat", "tooltip", "bossBar", "title", "actionBar", "itemName", "scoreboard", "screen", "jade", "book"};
 
     private static int overlay = -1;
-    private static boolean screen;
+    private static int screenCtx = -1;      // 画面の描画中なら SCREEN か BOOK、そうでなければ -1
     private static int tooltipDepth;
+    private static int jadeDepth;
 
     private TextContext() {}
 
-    public static void reset() { overlay = -1; screen = false; tooltipDepth = 0; }
+    public static void reset() { overlay = -1; screenCtx = -1; tooltipDepth = 0; jadeDepth = 0; }
 
     static void setOverlay(int ctx) { overlay = ctx; }
     static void clearOverlay() { overlay = -1; }
-    static void setScreen(boolean on) { screen = on; }
+    /** 画面の描画の開始(kind は SCREEN か BOOK)と終了(-1)。 */
+    static void setScreen(int kind) { screenCtx = kind; }
+    /** Jade のオーバーレイの描画の前後(Mixin から)。Jade は HUD でも画面でも、自前のタイミングで描くため。 */
+    public static void enterJade() { jadeDepth++; }
+    public static void exitJade() { if (jadeDepth > 0) jadeDepth--; }
     public static void enterTooltip() { tooltipDepth++; }
     public static void exitTooltip() { if (tooltipDepth > 0) tooltipDepth--; }
 
     public static int current() {
         if (tooltipDepth > 0) return TOOLTIP;
+        if (jadeDepth > 0) return JADE;
         if (overlay >= 0) return overlay;
-        return screen ? SCREEN : WORLD;
+        return screenCtx >= 0 ? screenCtx : WORLD;
     }
 
     /** この場所で演出(アニメーション)を再生してよいか(設定の [effectLocations])。 */

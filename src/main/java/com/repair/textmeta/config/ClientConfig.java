@@ -15,6 +15,7 @@ public final class ClientConfig {
     private static final ForgeConfigSpec.DoubleValue RUBY_SCALE;
     private static final ForgeConfigSpec.DoubleValue EFFECT_INTENSITY;
     private static final ForgeConfigSpec.BooleanValue[] LOCATIONS = new ForgeConfigSpec.BooleanValue[TextContext.COUNT];
+    private static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> DISABLED_GROUPS;
 
     public static volatile boolean animations = true;
     public static volatile boolean markupChat = true;
@@ -27,6 +28,8 @@ public final class ClientConfig {
     public static volatile float effectIntensity = 1f;
     /** 表示場所(TextContext の定数)ごとに演出を再生するか。 */
     public static final boolean[] effectLocations = new boolean[TextContext.COUNT];
+    /** オフにするグループ名(定義ファイルの "_group")。反映には F3+T(リソースの再読み込み)か、設定画面での切り替えが必要。 */
+    public static volatile java.util.Set<String> disabledGroups = java.util.Set.of();
 
     static {
         java.util.Arrays.fill(effectLocations, true);      // 設定を読み込むまでの既定値
@@ -45,6 +48,9 @@ public final class ClientConfig {
             LOCATIONS[i] = b.define(TextContext.NAMES[i], true);
         }
         b.pop();
+        DISABLED_GROUPS = b.comment("Definition files that declare \"_group\": \"name\" can be switched off by listing the name here, e.g. [\"my_addon\"].",
+                        "Applied on the next resource reload (F3+T) or from the settings tab of /textmetademo.")
+                .defineListAllowEmpty("disabledGroups", java.util.List.of(), o -> o instanceof String);
         b.push("markup");
         MARKUP_CHAT = b.comment("Parse {{text}key=value} markup in received chat messages.")
                 .define("chat", true);
@@ -72,5 +78,23 @@ public final class ClientConfig {
         signInput = SIGN_INPUT.get();
         effectIntensity = EFFECT_INTENSITY.get().floatValue();
         for (int i = 0; i < TextContext.COUNT; i++) effectLocations[i] = LOCATIONS[i].get();
+        disabledGroups = java.util.Set.copyOf(DISABLED_GROUPS.get());
+    }
+
+    // ---- 設定画面(/textmetademo の Settings タブ)からの変更。値を設定して保存し、焼き込みを更新する
+    public static void setAnimations(boolean v) { ANIMATIONS.set(v); saveAndBake(); }
+    public static void setEffectIntensity(double v) { EFFECT_INTENSITY.set(Math.max(0.0, Math.min(1.0, v))); saveAndBake(); }
+    public static void setEffectLocation(int i, boolean v) { if (i >= 0 && i < TextContext.COUNT) { LOCATIONS[i].set(v); saveAndBake(); } }
+    public static void setGroupDisabled(String group, boolean disabled) {
+        java.util.List<String> list = new java.util.ArrayList<>(DISABLED_GROUPS.get());
+        list.remove(group);
+        if (disabled) list.add(group);
+        DISABLED_GROUPS.set(list);
+        saveAndBake();
+    }
+
+    private static void saveAndBake() {
+        try { SPEC.save(); } catch (RuntimeException ignored) { /* 保存に失敗しても、このセッションの設定としては反映する */ }
+        bake();
     }
 }

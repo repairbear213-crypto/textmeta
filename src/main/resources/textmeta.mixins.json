@@ -13,6 +13,7 @@
     "FontOutlineMixin",
     "StringSplitterMixin",
     "DisplayInfoMixin",
+    "JadeContextMixin",
     "GuiGraphicsMixin"
   ],
   "injectors": {

@@ -177,8 +177,11 @@ public final class GlyphHooks {
         if (m.link() != null) st.link = true;
     }
 
-    public static float advance(int cp, Style style) {
-        return Minecraft.getInstance().font.getSplitter().stringWidth(FormattedCharSequence.codepoint(cp, style));
+    public static float advance(int cp, Style style) { return advance(Minecraft.getInstance().font, cp, style); }
+
+    /** 実際に描画している Font(Jade の JadeFont のように、幅の測り方を変えたものを含む)で測った文字の幅。 */
+    public static float advance(Font font, int cp, Style style) {
+        return font.getSplitter().stringWidth(FormattedCharSequence.codepoint(cp, style));
     }
 
     /** 文字(x,y 左上)の中心を基準に 移動→回転→せん断→拡大 を pose に適用。基準線(下端)は維持する。 */
@@ -232,10 +235,23 @@ public final class GlyphHooks {
             float oa = a * st.outlineAlpha;
             if (oa >= MIN_ALPHA) {
                 int argb = (alphaByte(oa) << 24) | (st.outline & 0xFFFFFF);
-                float w = st.outlineWidth;
+                float w = snapToDevicePixels(st.outlineWidth, basePose);
                 for (float[] o : RING) font.drawInBatch(glyph, x + o[0] * w, y + o[1] * w, argb, false, pose, buf, mode, 0, light);
             }
         }
+    }
+
+    /**
+     * 画面(GUI)の中では、縁取りの太さを画面のピクセルの整数倍にそろえる(最低1ピクセル)。
+     * 小数のピクセルだけずらすと、文字ごと・位置ごとにピクセルの割り当てがばらついて、縁取りがギザギザに見えるため。
+     * ワールド内(看板など)は遠近で大きさが変わるので、そのまま。
+     */
+    static float snapToDevicePixels(float width, Matrix4f pose) {
+        if (TextContext.current() == TextContext.WORLD) return width;
+        double guiScale = Minecraft.getInstance().getWindow().getGuiScale();
+        float k = (float) (guiScale * Math.hypot(pose.m00(), pose.m01()));     // 描画先の座標 1 が、画面の何ピクセルか
+        if (!(k > 1e-4f) || !Float.isFinite(k)) return width;
+        return Math.max(1f, Math.round(width * k)) / k;
     }
 
     /**

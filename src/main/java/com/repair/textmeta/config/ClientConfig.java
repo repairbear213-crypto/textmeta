@@ -12,6 +12,8 @@ public final class ClientConfig {
     private static final ForgeConfigSpec.BooleanValue MARKUP_RENDER;
     private static final ForgeConfigSpec.BooleanValue RUBY_SPACER;
     private static final ForgeConfigSpec.BooleanValue SIGN_INPUT;
+    private static final ForgeConfigSpec.BooleanValue KEEP_ICONS_PLAIN;
+    private static final ForgeConfigSpec.BooleanValue BOOK_PREVIEW;
     private static final ForgeConfigSpec.DoubleValue RUBY_SCALE;
     private static final ForgeConfigSpec.DoubleValue EFFECT_INTENSITY;
     private static final ForgeConfigSpec.BooleanValue[] LOCATIONS = new ForgeConfigSpec.BooleanValue[TextContext.COUNT];
@@ -23,7 +25,10 @@ public final class ClientConfig {
     public static volatile boolean markupRender = true;
     public static volatile boolean tooltipRubySpacer = true;
     public static volatile boolean signInput = true;
+    /** 私用領域の文字(リソースパックのアイコンなど)を、色・縁取り・文字の差し替えの対象から外すか。 */
+    public static volatile boolean keepIconsPlain = true;
     public static volatile float rubyScale = 0.7f;
+    public static volatile boolean bookPreview = true;
     /** 演出の動きの強さ(0〜1)。1 で指定どおり、小さいほど控えめ。 */
     public static volatile float effectIntensity = 1f;
     /** 表示場所(TextContext の定数)ごとに演出を再生するか。 */
@@ -51,6 +56,11 @@ public final class ClientConfig {
         DISABLED_GROUPS = b.comment("Definition files that declare \"_group\": \"name\" can be switched off by listing the name here, e.g. [\"my_addon\"].",
                         "Applied on the next resource reload (F3+T) or from the settings tab of /textmetademo.")
                 .defineListAllowEmpty("disabledGroups", java.util.List.of(), o -> o instanceof String);
+        KEEP_ICONS_PLAIN = b.comment("Keep icon glyphs (private use characters, such as the hunger icons of icon resource packs) free of colour, outline and character-swap effects.",
+                        "Movement, size and fade still apply to them.")
+                .define("keepIconsPlain", true);
+        BOOK_PREVIEW = b.comment("Show a styled preview next to the book while editing a page that contains markup.")
+                .define("bookPreview", true);
         b.push("markup");
         MARKUP_CHAT = b.comment("Parse {{text}key=value} markup in received chat messages.")
                 .define("chat", true);
@@ -76,6 +86,8 @@ public final class ClientConfig {
         markupRender = MARKUP_RENDER.get();
         tooltipRubySpacer = RUBY_SPACER.get();
         signInput = SIGN_INPUT.get();
+        keepIconsPlain = KEEP_ICONS_PLAIN.get();
+        bookPreview = BOOK_PREVIEW.get();
         effectIntensity = EFFECT_INTENSITY.get().floatValue();
         for (int i = 0; i < TextContext.COUNT; i++) effectLocations[i] = LOCATIONS[i].get();
         disabledGroups = java.util.Set.copyOf(DISABLED_GROUPS.get());

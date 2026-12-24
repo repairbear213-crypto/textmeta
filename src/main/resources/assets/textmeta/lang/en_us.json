@@ -1,4 +1,5 @@
 {
+  "textmeta.keyinfo.none": "Hold an item, or look at a block or entity.",
   "textmeta.demo.title": "TextMeta Demo",
   "textmeta.demo.tab.editor": "Editor",
   "textmeta.demo.tab.effects": "Effects",

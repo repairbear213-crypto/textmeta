@@ -156,11 +156,12 @@ Text inside a component that already has its own insertion (for example entity n
 ## Jade, books and other places
 
 - **Jade / Jade Addons**: effects, ruby, outlines and key styles work in the Jade tooltip. Jade is its own place, `jade`, in the settings.
-- **Books**: written books and lecterns show `{{text}fx=...}` written in the pages. Book titles and other plain text can be styled with `text_rules`. Books are their own place, `book`.
+- **Books**: written books and lecterns show `{{text}fx=...}` written in the pages. While you write a page with `{{ }}`, a preview appears next to the book. Book titles and other plain text can be styled with `text_rules`. Books are their own place, `book`.
 
 ## Commands
 
 - `/textmeta preview <markup>`, `/textmeta say <markup>` (op)
+- `/textmetakeyinfo` (client_side): shows the translation keys of the held item, or of the block or entity you are looking at, and which style applies. Click a key to copy it.
 - `/textmetademo` (client_side): **Editor** for free input (every preset is shown below, scroll with the mouse wheel), **Effects** to preview every effect (including those from other mods), **Keys** for the keys that work without effects, **Styles** to check resource pack styles, **Settings** to switch effects, strength, places and groups without editing the config file
 
 ## API
@@ -190,7 +191,7 @@ Requires JDK 17.
 
 ## Config (`config/textmeta-client.toml`)
 
-`animations`, `effectIntensity` (0 to 1; lower = subtler movement), `effectLocations.*` (`world`, `chat`, `tooltip`, `bossBar`, `title`, `actionBar`, `itemName`, `scoreboard`, `screen`, `jade`, `book`: play effects only where you want), `disabledGroups` (names from `"_group"`; all of these can also be switched in the **Settings** tab of `/textmetademo`), `rubyScale`, `markup.chat`, `markup.tooltip`, `markup.render`, `markup.tooltipRubySpacer`, `markup.signInput`
+`animations`, `effectIntensity` (0 to 1; lower = subtler movement), `effectLocations.*` (`world`, `chat`, `tooltip`, `bossBar`, `title`, `actionBar`, `itemName`, `scoreboard`, `screen`, `jade`, `book`: play effects only where you want), `disabledGroups` (names from `"_group"`; all of these can also be switched in the **Settings** tab of `/textmetademo`), `keepIconsPlain` (keeps icon glyphs, such as the hunger icons of icon resource packs, free of colour, outline and character-swap effects; on by default), `rubyScale`, `bookPreview`, `markup.chat`, `markup.tooltip`, `markup.render`, `markup.tooltipRubySpacer`, `markup.signInput`
 
 ## License
 

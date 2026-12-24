@@ -2,6 +2,18 @@
 
 Versioning: bug fixes +0.0.1, new features +0.1.
 
+## 0.15.0
+- Added: a styled preview next to the book while you write (setting: `bookPreview`).
+- Added: `@copy:` in key styles, to reuse the style of another key (for example, spawn eggs can follow their mobs).
+- Added: `/textmetakeyinfo` shows the translation keys of the held item (or what you are looking at) and which style applies.
+- Improved: the log now tells you about unknown colours and effects that are too long.
+- Improved: outlines and ink bleed are lighter to draw.
+- Fixed: styles on block and entity names were not shown in Jade.
+- Fixed: outlines looked jagged on text with thin strokes, such as Japanese text or Modern UI fonts.
+
+## 0.14.1
+- Fixed: icon glyphs (private use characters, such as the hunger icons that icon resource packs add to item names) were recoloured, outlined or swapped by styles and effects. They now keep their own colours. Movement, size and fade still apply. Setting: `keepIconsPlain` (on by default).
+
 ## 0.14.0
 - Added: **Settings** tab in `/textmetademo` to turn effects on or off, change the strength, switch each place and each definition group.
 - Added: `text_rules` to style text by its content or number (text without translation keys, such as strings from other mods or book titles).

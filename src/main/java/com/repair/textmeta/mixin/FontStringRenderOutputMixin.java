@@ -4,6 +4,7 @@ import com.repair.textmeta.api.TextMeta;
 import com.repair.textmeta.api.TextMetaCodec;
 import com.repair.textmeta.api.effect.GlyphState;
 import com.repair.textmeta.client.GlyphHooks;
+import com.repair.textmeta.client.HaloPen;
 import com.repair.textmeta.client.LayeredTextRenderer;
 import com.repair.textmeta.client.LayerRun;
 import com.repair.textmeta.client.LinkHits;
@@ -33,13 +34,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  *  - 入れ子のレイヤ(外側→内側)は、同一インスタンスが続く間を「区間」として追跡し、ルビ・演出の位相の基準にする
  */
 @Mixin(targets = "net.minecraft.client.gui.Font$StringRenderOutput")
-public abstract class FontStringRenderOutputMixin {
+public abstract class FontStringRenderOutputMixin implements HaloPen {
     @Shadow float x;
-    @Shadow float y;
+    @Shadow @Mutable float y;
     @Shadow @Final private Matrix4f pose;
-    @Shadow @Final private float r;
-    @Shadow @Final private float g;
-    @Shadow @Final private float b;
+    @Shadow @Final @Mutable private float r;
+    @Shadow @Final @Mutable private float g;
+    @Shadow @Final @Mutable private float b;
     @Shadow @Final @Mutable private float a;       // 不透明度の演出のため、文字ごとに一時的に書き換える(描画後に必ず戻す)
     @Shadow @Final private float dimFactor;
     @Shadow @Final private boolean dropShadow;
@@ -90,6 +91,7 @@ public abstract class FontStringRenderOutputMixin {
         // レイヤごとの静的な指定と演出を同じ GlyphState に累積し、size は積を取る
         GlyphState st = GlyphHooks.eval(stack, this.textmeta$runs, this.textmeta$runN, idx, cp,
                 GlyphHooks.baseColor(style, this.r, this.g, this.b, this.dimFactor));
+        GlyphHooks.keepIconPlain(st, stack, style, cp);              // アイコンの文字は、色・縁取り・差し替えを受けない
         float size = st.layerSize;
         if (this.textmeta$runN > 0) GlyphHooks.updateRuns(this.textmeta$runs, this.textmeta$runN, stack, size);
 
@@ -155,8 +157,7 @@ public abstract class FontStringRenderOutputMixin {
                 if (extras && (st.outline >= 0 || st.blur > 0f || st.shatter > 0f)) {
                     one = FormattedCharSequence.codepoint(dcp, plain);
                     if (st.outline >= 0 || st.blur > 0f) {
-                        GlyphHooks.drawHalo(font, FormattedCharSequence.codepoint(dcp, GlyphHooks.haloStyle(ds)), x0, this.y, this.pose,
-                                this.bufferSource, this.mode, this.packedLightCoords, rgb, alpha, st, GlyphHooks.HALO_DEPTH);
+                        this.textmeta$halo(pos, GlyphHooks.haloStyle(ds), dcp, x0, rgb, alpha, st);
                     }
                 }
                 boolean shattered = false;
@@ -183,6 +184,47 @@ public abstract class FontStringRenderOutputMixin {
         if (advanced) this.x = x0 + slot * s;
         else if (moved && s != 1f) this.x = x0 + (this.x - x0) * s;  // 拡大した分だけ送り幅を広げる
         cir.setReturnValue(ok);
+    }
+
+    @Unique private int textmeta$haloPos, textmeta$haloCp;
+    @Unique private Style textmeta$haloStyle;
+    @Unique private float textmeta$haloX, textmeta$haloY;
+
+    /**
+     * 縁取り・にじみを、今の描画(StringRenderOutput)をそのまま使って描く。
+     * Font#drawInBatch を毎回呼ばないので、描画の準備(オブジェクトの生成)が掛からない。書き換えた値は必ず戻す。
+     */
+    @Unique
+    private void textmeta$halo(int pos, Style style, int cp, float x0, int mainRgb, float alpha, GlyphState st) {
+        float x = this.x, y = this.y, r0 = this.r, g0 = this.g, b0 = this.b, a0 = this.a;
+        this.textmeta$haloPos = pos;
+        this.textmeta$haloCp = cp;
+        this.textmeta$haloStyle = style;
+        this.textmeta$haloX = x0;
+        this.textmeta$haloY = y;
+        GlyphHooks.pushHaloDepth(this.pose);
+        try {
+            GlyphHooks.halo(this, this.pose, mainRgb, alpha, st, GlyphHooks.thinStrokes(cp));
+        } finally {
+            GlyphHooks.popHaloDepth(this.pose);
+            this.x = x;
+            this.y = y;
+            this.r = r0;
+            this.g = g0;
+            this.b = b0;
+            this.a = a0;
+        }
+    }
+
+    @Override
+    public void textmeta$stamp(float dx, float dy, int argb) {
+        this.x = this.textmeta$haloX + dx;
+        this.y = this.textmeta$haloY + dy;
+        this.r = ((argb >> 16) & 255) / 255f;
+        this.g = ((argb >> 8) & 255) / 255f;
+        this.b = (argb & 255) / 255f;
+        this.a = (argb >>> 24) / 255f;
+        ((FormattedCharSink) (Object) this).accept(this.textmeta$haloPos, this.textmeta$haloStyle, this.textmeta$haloCp);
     }
 
     /** 下線/取り消し線の種類(二重線・破線・点線)。vanilla の線と同じ仕組み(addEffect)で、文字の位置のずれには追従する(回転・拡大には追従しない)。 */

@@ -38,6 +38,8 @@ public final class GlyphHooks {
     private static final GlyphState STATE = new GlyphState();
     /** 縁取り・にじみ用: 周囲8方向。 */
     private static final float[][] RING = {{-1f, 0f}, {1f, 0f}, {0f, -1f}, {0f, 1f}, {-1f, -1f}, {1f, -1f}, {-1f, 1f}, {1f, 1f}};
+    /** RING の間の8点(半分の長さで指定)。合わせて、正方形の辺上の16方向になる。 */
+    private static final float[][] BETWEEN = {{-2f, -1f}, {-2f, 1f}, {2f, -1f}, {2f, 1f}, {-1f, -2f}, {1f, -2f}, {-1f, 2f}, {1f, 2f}};
     /** 上付き/下付き文字の大きさと、基準線からのずらし量(px)。 */
     private static final float SCRIPT_SCALE = 0.65f, SUP_RAISE = 3f, SUB_DROP = 1.5f;
     /** これより薄い不透明度(4/255 未満)は vanilla が「指定なし(不透明)」として扱うので、描かない。 */
@@ -47,7 +49,7 @@ public final class GlyphHooks {
 
     /** Component の描画/幅計算/折り返しの入口で呼ばれる。マークアップを含む場合のみ変換後の Component を返す。 */
     public static FormattedText markup(FormattedText t) {
-        if (ClientConfig.markupRender && t instanceof Component c) return TextMetaApi.transform(c);
+        if (ClientConfig.markupRender && !BookPreview.rawEditor && t instanceof Component c) return TextMetaApi.transform(c);
         return t;
     }
 
@@ -134,6 +136,31 @@ public final class GlyphHooks {
         return st;
     }
 
+    /** 私用領域の文字は、リソースパックのアイコン(満腹度など)として使われる。 */
+    public static boolean isIcon(int cp) { return Character.getType(cp) == Character.PRIVATE_USE; }
+
+    /**
+     * アイコンの文字は、色・縁取り・にじみ・文字の差し替えの対象から外す(動き・大きさ・不透明度は変えない)。
+     * 翻訳キーの color= は、文字の Style の色として載るため、§r でその Style に戻ったアイコンにも色が付く。
+     * キー定義の色がそのまま Style に載っている場合だけ、白(元の色)で描く。§f などで明示された色は変えない。
+     */
+    public static void keepIconPlain(GlyphState st, TextMeta[] stack, Style style, int cp) {
+        if (!ClientConfig.keepIconsPlain || !isIcon(cp)) return;
+        st.outline = -1; st.blur = 0f; st.obfuscated = false; st.emphasis = 0;
+        st.cp = -1; st.cp2 = -1; st.blend = 1f;
+        st.color = -1;
+        TextColor tc = style.getColor();
+        if (tc == null) return;
+        int shown = tc.getValue() & 0xFFFFFF;
+        for (int i = stack.length - 1; i >= 0; i--) {
+            int c = stack[i].color();
+            if (c >= 0) {
+                if (shown == (c & 0xFFFFFF)) st.color = 0xFFFFFF;
+                break;
+            }
+        }
+    }
+
     private static final float[] SNAP = new float[10];
 
     private static void snapshot(GlyphState s) {
@@ -208,6 +235,11 @@ public final class GlyphHooks {
 
     public static void end(Matrix4f pose) { pose.set(SAVED); }
 
+    private static final Matrix4f HALO_SAVED = new Matrix4f();
+    /** 縁取り・にじみを描く間だけ pose を奥へずらす(必ず popHaloDepth で戻す)。 */
+    public static void pushHaloDepth(Matrix4f pose) { HALO_SAVED.set(pose); pose.translate(0f, 0f, HALO_DEPTH); }
+    public static void popHaloDepth(Matrix4f pose) { pose.set(HALO_SAVED); }
+
     // ---------------------------------------------------------------- 縁取り・にじみ・傍点・分裂
     public static int alphaByte(float a) { return Math.max(0, Math.min(255, (int) (a * 255f + 0.5f))); }
 
@@ -219,24 +251,45 @@ public final class GlyphHooks {
      * @param a        本体の不透明度(0〜1)
      */
     public static void drawHalo(Font font, FormattedCharSequence glyph, float x, float y, Matrix4f basePose,
-                                MultiBufferSource buf, Font.DisplayMode mode, int light, int mainRgb, float a, GlyphState st, float depth) {
+                                MultiBufferSource buf, Font.DisplayMode mode, int light, int mainRgb, float a, GlyphState st, float depth, boolean thin) {
         // 縁取りは1文字ずつ描くので、後ろの文字の縁取りが前の文字の本体を欠かないよう、(vanilla では)深度でも本体より奥に置く
         Matrix4f pose = depth != 0f ? HALO.set(basePose).translate(0f, 0f, depth) : basePose;
+        halo((dx, dy, argb) -> font.drawInBatch(glyph, x + dx, y + dy, argb, false, pose, buf, mode, 0, light),
+                basePose, mainRgb, a, st, thin);
+    }
+
+    private static final boolean MODERN_UI = net.minecraftforge.fml.ModList.get().isLoaded("modernui");
+
+    /**
+     * 線が細い字形か。縁取りのずらし量より線が細いと、8方向の写しの間に隙間が出てギザギザになる。
+     * 非ラテン文字(Unicode フォント)、Modern UI のフォント、Unicode フォントの強制が対象。
+     */
+    public static boolean thinStrokes(int codePoint) {
+        return codePoint > 0xFF || MODERN_UI || Minecraft.getInstance().isEnforceUnicode();
+    }
+
+    /** にじみと縁取りの、ずらし量・色・不透明度を決めて pen に描かせる。 */
+    public static void halo(HaloPen pen, Matrix4f pose, int mainRgb, float a, GlyphState st, boolean thin) {
         if (st.blur > 0f) {
             float b = Math.min(st.blur, 1f);
             float r = 0.5f + 0.75f * b;
             float pa = a * (0.10f + 0.16f * b);
             if (pa >= MIN_ALPHA) {
                 int argb = (alphaByte(pa) << 24) | (mainRgb & 0xFFFFFF);
-                for (float[] o : RING) font.drawInBatch(glyph, x + o[0] * r, y + o[1] * r, argb, false, pose, buf, mode, 0, light);
+                for (float[] o : RING) pen.textmeta$stamp(o[0] * r, o[1] * r, argb);
             }
         }
         if (st.outline >= 0) {
             float oa = a * st.outlineAlpha;
             if (oa >= MIN_ALPHA) {
                 int argb = (alphaByte(oa) << 24) | (st.outline & 0xFFFFFF);
-                float w = snapToDevicePixels(st.outlineWidth, basePose);
-                for (float[] o : RING) font.drawInBatch(glyph, x + o[0] * w, y + o[1] * w, argb, false, pose, buf, mode, 0, light);
+                float w = snapToDevicePixels(st.outlineWidth, pose);
+                for (float[] o : RING) pen.textmeta$stamp(o[0] * w, o[1] * w, argb);
+                // 細い線では中間の位置も描いて、写しの隙間を埋める(太さが 0.5 以下なら隙間は目立たないので省く)
+                if (thin && w > 0.5f) {
+                    float h = w * 0.5f;
+                    for (float[] o : BETWEEN) pen.textmeta$stamp(o[0] * h, o[1] * h, argb);
+                }
             }
         }
     }

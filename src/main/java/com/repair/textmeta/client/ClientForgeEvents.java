@@ -31,6 +31,7 @@ public final class ClientForgeEvents {
             mc.tell(() -> mc.setScreen(new DemoScreen())); // チャット画面が閉じた後に開く
             return 1;
         }));
+        e.getDispatcher().register(Commands.literal("textmetakeyinfo").executes(ctx -> KeyInfo.show()));
     }
 
     /** 受信チャット: 折り返し計算の前に解釈する(クライアント側のみ。バニラサーバーでも動く)。 */
@@ -50,10 +51,18 @@ public final class ClientForgeEvents {
         boolean book = s instanceof net.minecraft.client.gui.screens.inventory.BookViewScreen
                 || s instanceof net.minecraft.client.gui.screens.inventory.BookEditScreen;
         TextContext.setScreen(book ? TextContext.BOOK : TextContext.SCREEN);
+        BookPreview.beforeRender(s);
     }
 
     @SubscribeEvent
-    public static void onScreenRenderPost(ScreenEvent.Render.Post e) { LinkHits.end(); TextContext.setScreen(-1); }
+    public static void onScreenRenderPost(ScreenEvent.Render.Post e) {
+        LinkHits.end();
+        BookPreview.afterRender(e.getScreen(), e.getGuiGraphics());
+        TextContext.setScreen(-1);
+    }
+
+    @SubscribeEvent
+    public static void onScreenInit(ScreenEvent.Init.Post e) { BookPreview.invalidate(); }
 
     /** 演出を表示場所ごとに切り替えるための印(HUD の各パーツ)。 */
     @SubscribeEvent
@@ -65,7 +74,10 @@ public final class ClientForgeEvents {
     /** 例外などで終了処理が呼ばれなかった場合に備え、フレームの先頭で表示場所の印を初期化する。 */
     @SubscribeEvent
     public static void onRenderTick(TickEvent.RenderTickEvent e) {
-        if (e.phase == TickEvent.Phase.START) TextContext.reset();
+        if (e.phase == TickEvent.Phase.START) {
+            TextContext.reset();
+            BookPreview.rawEditor = false;
+        }
     }
 
     /**

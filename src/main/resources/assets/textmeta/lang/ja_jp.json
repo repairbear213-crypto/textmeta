@@ -1,4 +1,5 @@
 {
+  "textmeta.keyinfo.none": "アイテムを持つか、ブロックやエンティティを見てください。",
   "textmeta.demo.title": "TextMeta デモ",
   "textmeta.demo.tab.editor": "エディタ",
   "textmeta.demo.tab.effects": "演出一覧",

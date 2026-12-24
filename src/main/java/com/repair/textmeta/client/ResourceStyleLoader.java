@@ -6,6 +6,7 @@ import com.repair.textmeta.api.StyleRegistry;
 import com.repair.textmeta.api.TextMeta;
 import com.repair.textmeta.api.TextMetaApi;
 import com.repair.textmeta.api.TextMetaParser;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
@@ -16,7 +17,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -38,6 +41,7 @@ public final class ResourceStyleLoader implements ResourceManagerReloadListener 
     private static final String STYLES_FILE = "textmeta_styles.json", STYLES_DIR = "textmeta_styles";
     private static final ResourceLocation KEY_STYLES = new ResourceLocation("textmeta", "key_styles.json");
     private static final String KEY_STYLES_DIR = "key_styles";
+    private static final Pattern COLOR = Pattern.compile("(?<![A-Za-z_])(color|colour|outline)=([#A-Za-z0-9_]+)");
     private static final Pattern NAME = Pattern.compile("[a-z0-9_./-]{1,48}");
 
     @Override
@@ -100,7 +104,17 @@ public final class ResourceStyleLoader implements ResourceManagerReloadListener 
 
     /** fx を書いたのに有効な演出が1つも得られなかった場合に、原因の手がかりをログに出す。 */
     private static void warnIfEffectInvalid(String key, String body, TextMeta m) {
-        if (m.fx() == null) {
+        Matcher color = COLOR.matcher(body);
+        while (color.find()) {
+            String v = color.group(2).toLowerCase(Locale.ROOT);
+            if (!v.equals("none") && TextColor.parseColor(v) == null) {
+                LOGGER.warn("[textmeta] '{}': unknown colour '{}' in \"{}\"", key, color.group(2), body);
+            }
+        }
+        if (m.fx() == null && body.contains("fx") && body.length() > TextMeta.MAX_FX_LENGTH) {
+            LOGGER.warn("[textmeta] '{}': 'fx' was ignored, probably because it is longer than {} characters (definition: {} characters)",
+                    key, TextMeta.MAX_FX_LENGTH, body.length());
+        } else if (m.fx() == null) {
             if (body.contains("fx")) LOGGER.warn("[textmeta] '{}': 'fx' was not recognised in \"{}\"", key, body);
         } else if (m.timeline() == null) {
             LOGGER.warn("[textmeta] '{}': fx \"{}\" has no valid effect (check the names and parentheses; known effect keys are listed in /textmetademo > Effects)", key, m.fx());

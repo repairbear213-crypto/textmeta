@@ -244,6 +244,63 @@ public final class TextMetaApi {
         return sub(c, 0);
     }
 
+    private static final Pattern COLOR_CODE = Pattern.compile("(?i)\u00a7[0-9A-F]");
+
+    /**
+     * 元の色を消して表示する mod(Jade など)向け。翻訳キーが失われる前に定義を適用し、
+     * textmeta が指定した色は残して、それ以外の色を消した Component を返す。演出の対象でなければ null。
+     */
+    @Nullable
+    public static MutableComponent recolorless(Component c) {
+        boolean[] ours = {false};
+        Component plain = uncolored(c, 0, ours);
+        Component styled = transform(plain);
+        if (styled == plain && !ours[0]) return null;
+        MutableComponent out = Component.empty();
+        styled.visit((style, text) -> {
+            if (!text.isEmpty()) {
+                MutableComponent part = Component.literal(COLOR_CODE.matcher(text).replaceAll("")).setStyle(style);
+                DONE.add(part);
+                out.append(part);
+            }
+            return Optional.empty();
+        }, Style.EMPTY);
+        DONE.add(out);
+        return out;
+    }
+
+    private static Component uncolored(Component c, int depth, boolean[] ours) {
+        // すでに演出が適用されている部分は、色を含めてそのまま使う
+        if (isOurs(c)) { ours[0] = true; return c; }
+        ComponentContents ct = c.getContents();
+        if (depth > MAX_DEPTH || (ct instanceof LiteralContents && DONE.contains(c))) return c;
+        if (ct instanceof TranslatableContents tc) {
+            Object[] args = tc.getArgs().clone();
+            for (int i = 0; i < args.length; i++) {
+                if (args[i] instanceof Component ac) args[i] = uncolored(ac, depth + 1, ours);
+            }
+            ct = new TranslatableContents(tc.getKey(), tc.getFallback(), args);
+        }
+        MutableComponent res = MutableComponent.create(ct);
+        res.setStyle(c.getStyle().withColor((net.minecraft.network.chat.TextColor) null));
+        for (Component sib : c.getSiblings()) res.append(uncolored(sib, depth + 1, ours));
+        return res;
+    }
+
+    /** 翻訳キーに適用される定義の名前(完全一致のキー、またはワイルドカード)。無ければ null。確認コマンド用。 */
+    @Nullable
+    public static String matchedDefinition(String key) {
+        if (keyStyles.containsKey(key)) return key;
+        String found = null;
+        for (KeyPattern p : keyPatterns) if (p.regex().matcher(key).matches() && !excluded(p.source(), key)) found = p.source();
+        if (found != null || !advancementStyles || excluded(null, key)) return found;
+        String t = AdvancementTypes.titleType(key);
+        if (t != null && keyStyles.containsKey("@advancement:" + t)) return "@advancement:" + t;
+        t = AdvancementTypes.descriptionType(key);
+        String d = "@advancement:" + t + ":description";
+        return t != null && keyStyles.containsKey(d) ? d : null;
+    }
+
     private static Component sub(Component c, int depth) {
         return containsMarkup(c, depth) ? rebuild(c, depth) : c;
     }

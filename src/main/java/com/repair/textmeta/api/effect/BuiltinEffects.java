@@ -17,9 +17,9 @@ final class BuiltinEffects {
 
     static void register() {
         reg("wave", p -> new Bob(p, 0.6f, 1.5f), "Up/down wave, phase shifted per glyph / 文字ごとに位相がずれる上下の波",
-                "speed(Hz)=1 amp(px)=1.5 phase=0.6 soft=0.15 time", "wave");
+                "speed(Hz)=1 amp(px)=1.5 phase=0.6 soft=0.15 dir=up|down time", "wave");
         reg("bob", p -> new Bob(p, 0f, 2f), "Up/down motion, all glyphs in sync / 全文字が同時に上下する",
-                "speed(Hz)=1 amp(px)=2 phase=0 soft=0.15 time", "bob");
+                "speed(Hz)=1 amp(px)=2 phase=0 soft=0.15 dir=up|down time", "bob");
         reg("shake", Shake::new, "Random jitter / ランダムな震え",
                 "speed=20 amp(px)=0.7 soft=0.1 time", "shake");
         reg("spin", Spin::new, "Rotation (per glyph) / 文字ごとの回転",
@@ -29,7 +29,7 @@ final class BuiltinEffects {
         reg("tilt", Tilt::new, "Lean and return (smooth) / 傾いて戻る",
                 "dir=left|right|up|down deg=20 in=0.3 hold=0 back=same|fast out", "tilt(dir=right,deg=25,in=0.4,back=fast)");
         reg("fade", Fade::new, "Colour change (the end colour stays) / 色の変化(終了後は to の色が残る)",
-                "from=none|color to=none|color time=1", "fade(from=none,to=gold,time=1.5)");
+                "from=none|color|lighter|darker to=none|color|lighter|darker time=1", "fade(from=none,to=gold,time=1.5)");
         reg("tint", Fade::new, "Alias of fade / fade の別名",
                 "same as fade", "tint(to=aqua,time=1.5)");
         reg("rainbow", Rainbow::new, "Rainbow colour (pastel by default) / 虹色(既定は淡め)",
@@ -407,12 +407,17 @@ final class BuiltinEffects {
 
     /** 上下。bob=全文字同位相、wave=文字ごとに位相がずれる。speed=Hz, amp=px。 */
     private static final class Bob implements TextEffect {
-        private final double hz; private final float amp, phase, soft;
+        private final double hz; private final float amp, phase, soft; private final int dir;
         Bob(EffectParams p, float defPhase, float defAmp) {
             hz = p.num("speed", 1f); amp = p.num("amp", defAmp); phase = p.num("phase", defPhase); soft = p.num("soft", 0.15f);
+            String d = p.str("dir", "both");
+            dir = "up".equals(d) ? -1 : "down".equals(d) ? 1 : 0;
         }
         @Override public void apply(GlyphState o, int g, double t, double d) {
-            o.dy += (float) (Math.sin(TAU * hz * t + g * phase) * amp * Easing.envelope(t, d, soft));
+            double a = TAU * hz * t + g * phase;
+            // dir=up / down は、元の位置と片側(amp まで)の間を往復する
+            double move = dir == 0 ? Math.sin(a) : dir * (0.5 - 0.5 * Math.cos(a));
+            o.dy += (float) (move * amp * Easing.envelope(t, d, soft));
         }
     }
 
@@ -488,15 +493,25 @@ final class BuiltinEffects {
     /** 色変化。from/to は色名・#RRGGBB・none(元の色)。time で長さ(既定1秒)。終了後は to が残る。 */
     private static final class Fade implements TextEffect {
         private final int from, to;
-        Fade(EffectParams p) { from = p.color("from", -1); to = p.color("to", -1); }
+        private static final int LIGHTER = -2, DARKER = -3;     // 元の色を基準にする指定
+        Fade(EffectParams p) { from = code(p, "from"); to = code(p, "to"); }
+        private static int code(EffectParams p, String key) {
+            String v = p.str(key, null);
+            if ("lighter".equals(v)) return LIGHTER;
+            if ("darker".equals(v)) return DARKER;
+            return p.color(key, -1);
+        }
+        private static int resolve(int color, int base) {
+            if (color == LIGHTER) return lerp(base, 0xFFFFFF, 0.5f);
+            if (color == DARKER) return lerp(base, 0x000000, 0.5f);
+            return color < 0 ? base : color;
+        }
         @Override public double defaultDuration() { return 1.0; }
         @Override public void apply(GlyphState o, int g, double t, double d) {
             float pr = Easing.smooth((float) (d > 0 ? t / d : 1.0));
-            int a = from < 0 ? o.baseColor : from;
-            int b = to < 0 ? o.baseColor : to;
-            o.color = lerp(a, b, pr);
+            o.color = lerp(resolve(from, o.baseColor), resolve(to, o.baseColor), pr);
         }
-        @Override public void applyEnd(GlyphState o, int g, double d) { o.color = to; }
+        @Override public void applyEnd(GlyphState o, int g, double d) { o.color = to == -1 ? -1 : resolve(to, o.baseColor); }
         static int lerp(int a, int b, float t) {
             int r = ch(a, b, 16, t), gr = ch(a, b, 8, t), bl = ch(a, b, 0, t);
             return (r << 16) | (gr << 8) | bl;

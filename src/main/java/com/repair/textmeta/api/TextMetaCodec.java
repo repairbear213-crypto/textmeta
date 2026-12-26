@@ -17,7 +17,7 @@ import java.util.Map;
  */
 public final class TextMetaCodec {
     public static final String PREFIX = "textmeta;";
-    private static final int MAX_LEN = 3000, MAX_LAYERS = 8;
+    private static final int MAX_LEN = 8192, MAX_LAYERS = 8;
     private static final TextMeta[] NONE = new TextMeta[0];
     private static final Cache<String, TextMeta> LAYERS = CacheBuilder.newBuilder().maximumSize(2048).build();
     private static final Cache<String, TextMeta[]> STACKS = CacheBuilder.newBuilder().maximumSize(2048).build();

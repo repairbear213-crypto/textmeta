@@ -15,6 +15,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 /** /textmetakeyinfo: 手に持ったアイテム(無ければ見ている対象)の翻訳キーと、当たっている定義を表示する。 */
@@ -22,6 +23,28 @@ final class KeyInfo {
     private static final int MAX_KEYS = 15, MAX_DEPTH = 8;
 
     private KeyInfo() {}
+
+    private static boolean overlay;
+    private static final int OVERLAY_KEYS = 8;
+
+    static int toggleOverlay() {
+        overlay = !overlay;
+        Minecraft mc = Minecraft.getInstance();
+        send(mc, Component.translatable(overlay ? "textmeta.keyinfo.overlay.on" : "textmeta.keyinfo.overlay.off"));
+        return 1;
+    }
+
+    /** オンの間、アイテムのツールチップの末尾にキーと当たっている定義を足す。 */
+    static void appendTo(ItemStack stack, List<Component> lines) {
+        if (!overlay || stack.isEmpty()) return;
+        Set<String> keys = new LinkedHashSet<>();
+        keys.add(stack.getDescriptionId());
+        for (Component line : lines) collect(line, keys, 0);
+        keys.stream().limit(OVERLAY_KEYS).forEach(key -> {
+            String def = TextMetaApi.matchedDefinition(key);
+            lines.add(Component.literal(key + (def == null ? " -" : " <- " + def)).withStyle(ChatFormatting.DARK_GRAY));
+        });
+    }
 
     static int show() {
         Minecraft mc = Minecraft.getInstance();

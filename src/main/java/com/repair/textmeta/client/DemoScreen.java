@@ -163,6 +163,12 @@ public final class DemoScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal(I18n.get("textmeta.demo.settings.intensity") + ": " + Math.round(ClientConfig.effectIntensity * 100f) + "%"),
                 b -> { ClientConfig.setEffectIntensity(levels[(curLevel + 1) % levels.length]); refreshSettings(); })
                 .bounds(x0 + half + 4, y, fullW - half - 4, 20).build());
+        y += 22;
+        addRenderableWidget(Button.builder(Component.literal(I18n.get("textmeta.demo.settings.bookpreview") + ": " + (ClientConfig.bookPreview ? on : off)),
+                b -> { ClientConfig.setBookPreview(!ClientConfig.bookPreview); refreshSettings(); }).bounds(x0, y, half, 20).build());
+        addRenderableWidget(Button.builder(Component.literal(I18n.get("textmeta.demo.settings.keepicons") + ": " + (ClientConfig.keepIconsPlain ? on : off)),
+                b -> { ClientConfig.setKeepIconsPlain(!ClientConfig.keepIconsPlain); refreshSettings(); })
+                .bounds(x0 + half + 4, y, fullW - half - 4, 20).build());
         y += 30;
 
         settingsLabels.add(new Object[]{I18n.get("textmeta.demo.settings.places"), y});

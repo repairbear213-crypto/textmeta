@@ -31,7 +31,8 @@ public final class ClientForgeEvents {
             mc.tell(() -> mc.setScreen(new DemoScreen())); // チャット画面が閉じた後に開く
             return 1;
         }));
-        e.getDispatcher().register(Commands.literal("textmetakeyinfo").executes(ctx -> KeyInfo.show()));
+        e.getDispatcher().register(Commands.literal("textmetakeyinfo").executes(ctx -> KeyInfo.show())
+                .then(Commands.literal("overlay").executes(ctx -> KeyInfo.toggleOverlay())));
     }
 
     /** 受信チャット: 折り返し計算の前に解釈する(クライアント側のみ。バニラサーバーでも動く)。 */
@@ -100,6 +101,9 @@ public final class ClientForgeEvents {
         int at = Math.min(1, tip.size());
         for (String k : keys) tip.add(at++, Component.translatable(k));
     }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onTooltipKeyInfo(ItemTooltipEvent e) { KeyInfo.appendTo(e.getItemStack(), e.getToolTip()); }
 
     /** ツールチップ: マークアップを解釈し、ルビ付きの行の前に空行を入れて前の行との重なりを防ぐ。 */
     @SubscribeEvent(priority = EventPriority.LOW)

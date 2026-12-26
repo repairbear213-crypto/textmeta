@@ -34,7 +34,7 @@ public final class TextMeta {
     public static final int MAX_LINK_LENGTH = 256, MAX_FX_ADD = 4;
     private static final int LINK_COLOR = 0x5555FF;
     public static final float MIN_SIZE = 0.25f, MAX_SIZE = 4f;
-    public static final int MAX_RUBY_LENGTH = 64, MAX_EXTRAS = 8, MAX_VALUE_LENGTH = 64, MAX_FX_LENGTH = 400;
+    public static final int MAX_RUBY_LENGTH = 64, MAX_EXTRAS = 8, MAX_VALUE_LENGTH = 64, MAX_FX_LENGTH = 1000;
     public static final TextMeta EMPTY = new Builder().build();
 
     private final int color;
@@ -413,6 +413,7 @@ public final class TextMeta {
                 case "stagger" -> { Float f = parseFloat(value); if (f != null) stagger(f); }
                 case "delay" -> { Float f = parseFloat(value); if (f != null) delay(f); }
                 case "repeat" -> { Float f = parseFloat(value); if (f != null) repeat(f.intValue()); }
+                case "once" -> { if (truthy(value)) repeat(1); }
                 default -> {
                     if (value != null) extra(key, value);
                     else if (key.startsWith("#")) {                          // 短い書き方: 色だけ  "#A0522D"

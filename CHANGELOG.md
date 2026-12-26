@@ -2,6 +2,13 @@
 
 Versioning: bug fixes +0.0.1, new features +0.1.
 
+## 0.15.1
+- Added: `dir=up` / `dir=down` for `bob` and `wave`, and `to=lighter` / `to=darker` for `fade` and `tint`.
+- Added: `once` to play an effect a single time each time the text appears.
+- Added: `/textmetakeyinfo overlay` shows translation keys and their styles in item tooltips.
+- Added: settings for the book preview and icon characters in `/textmetademo`.
+- Improved: `fx` can now be up to 1000 characters, and the log points out misspelled effect parameters.
+
 ## 0.15.0
 - Added: a styled preview next to the book while you write (setting: `bookPreview`).
 - Added: `@copy:` in key styles, to reuse the style of another key (for example, spawn eggs can follow their mobs).

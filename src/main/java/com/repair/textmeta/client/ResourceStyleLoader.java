@@ -2,10 +2,12 @@ package com.repair.textmeta.client;
 
 import com.google.gson.JsonElement;
 import com.mojang.logging.LogUtils;
+import com.repair.textmeta.api.KeyCopies;
 import com.repair.textmeta.api.StyleRegistry;
 import com.repair.textmeta.api.TextMeta;
 import com.repair.textmeta.api.TextMetaApi;
 import com.repair.textmeta.api.TextMetaParser;
+import com.repair.textmeta.api.effect.Timeline;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -19,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -72,8 +75,7 @@ public final class ResourceStyleLoader implements ResourceManagerReloadListener 
         }
         StyleRegistry.set(defs, bodies);
 
-        Map<String, TextMeta> keyStyles = new LinkedHashMap<>();    // 定義順を保つ(ワイルドカードの優先順位に使う)
-        Map<String, String> keyBodies = new LinkedHashMap<>();
+        Map<String, KeyCopies.Def> keyDefs = new LinkedHashMap<>();    // 定義順を保つ(ワイルドカードの優先順位に使う)
         List<String[]> exclusions = new ArrayList<>();
         List<ResourceLocation> keyFolder = DefinitionFiles.listFolders(rm, KEY_STYLES_DIR).get("textmeta");
         for (DefinitionFiles.Source src : DefinitionFiles.sources(rm, order, KEY_STYLES, keyFolder)) {
@@ -84,16 +86,44 @@ public final class ResourceStyleLoader implements ResourceManagerReloadListener 
                     exclusions.add(new String[]{key.substring(1), body});
                     return;
                 }
-                TextMeta m = TextMetaParser.parseMeta(body, true);  // 名前付きスタイルの参照を解決
-                if (m == null) { keyStyles.remove(key); keyBodies.remove(key); return; }
-                warnIfEffectInvalid(key, body, m);
-                keyStyles.put(key, scale(m, f.options().intensity()));
-                keyBodies.put(key, body);
+                // "@copy:" は、すべてのファイルを読んでから解決する(引き継ぎ先が後のファイルにあってもよい)
+                if (!KeyCopies.isCopy(body) && TextMetaParser.parseMeta(body, true) == null) { keyDefs.remove(key); return; }
+                keyDefs.put(key, new KeyCopies.Def(body, f.options().intensity()));
             });
         }
-        TextMetaApi.setKeyStyles(keyStyles, exclusions);
+
+        KeyCopies copies = new KeyCopies(keyDefs, exclusions);
+        Map<String, TextMeta> keyStyles = new LinkedHashMap<>();
+        Map<String, String> keyBodies = new LinkedHashMap<>();
+        Map<String, Function<String, TextMeta>> dynamic = new HashMap<>();
+        keyDefs.forEach((key, def) -> {
+            if (KeyCopies.needsCapture(key, def.body())) {          // 一致したキーごとに引き継ぎ先が変わる
+                keyStyles.put(key, TextMeta.EMPTY);
+                dynamic.put(key, actual -> build(copies.resolve(key, actual)));
+                keyBodies.put(key, def.body());
+                return;
+            }
+            KeyCopies.Def resolved = copies.resolve(key, key);
+            TextMeta m = build(resolved);
+            if (m == null) {
+                LOGGER.warn("[textmeta] '{}': the key to copy from has no style (\"{}\")", key, def.body());
+                return;
+            }
+            warnIfEffectInvalid(key, resolved.body(), m);
+            keyStyles.put(key, m);
+            keyBodies.put(key, def.body());
+        });
+        TextMetaApi.setKeyStyles(keyStyles, exclusions, dynamic);
         StyleRegistry.setKeyBodies(keyBodies);
         LOGGER.info("[textmeta] loaded {} named style(s) and {} translation key style(s) ({} exclusion(s))", defs.size(), keyStyles.size(), exclusions.size());
+    }
+
+    /** 展開済みの記述からメタデータを作る。名前付きスタイルの参照も解決する。 */
+    @Nullable
+    private static TextMeta build(@Nullable KeyCopies.Def def) {
+        if (def == null) return null;
+        TextMeta m = TextMetaParser.parseMeta(def.body(), true);
+        return m == null ? null : scale(m, def.intensity());
     }
 
     /** ファイル単位の強さ(_intensity)を、定義の演出の強さに掛け合わせる。 */
@@ -104,6 +134,7 @@ public final class ResourceStyleLoader implements ResourceManagerReloadListener 
 
     /** fx を書いたのに有効な演出が1つも得られなかった場合に、原因の手がかりをログに出す。 */
     private static void warnIfEffectInvalid(String key, String body, TextMeta m) {
+        warnUnknownParams(key, m);
         Matcher color = COLOR.matcher(body);
         while (color.find()) {
             String v = color.group(2).toLowerCase(Locale.ROOT);
@@ -118,6 +149,16 @@ public final class ResourceStyleLoader implements ResourceManagerReloadListener 
             if (body.contains("fx")) LOGGER.warn("[textmeta] '{}': 'fx' was not recognised in \"{}\"", key, body);
         } else if (m.timeline() == null) {
             LOGGER.warn("[textmeta] '{}': fx \"{}\" has no valid effect (check the names and parentheses; known effect keys are listed in /textmetademo > Effects)", key, m.fx());
+        }
+    }
+
+    private static void warnUnknownParams(String key, TextMeta m) {
+        List<String> specs = new ArrayList<>(m.fxAdd());
+        if (m.fx() != null) specs.add(m.fx());
+        for (String spec : specs) {
+            for (String u : Timeline.unknownParams(spec)) {
+                LOGGER.warn("[textmeta] '{}': unknown effect parameter {} (check the spelling)", key, u);
+            }
         }
     }
 

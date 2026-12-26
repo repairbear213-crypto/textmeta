@@ -1,4 +1,8 @@
 {
+  "textmeta.demo.settings.bookpreview": "本のプレビュー",
+  "textmeta.demo.settings.keepicons": "アイコン文字は装飾しない",
+  "textmeta.keyinfo.overlay.on": "ツールチップのキー表示:オン",
+  "textmeta.keyinfo.overlay.off": "ツールチップのキー表示:オフ",
   "textmeta.keyinfo.none": "アイテムを持つか、ブロックやエンティティを見てください。",
   "textmeta.demo.title": "TextMeta デモ",
   "textmeta.demo.tab.editor": "エディタ",

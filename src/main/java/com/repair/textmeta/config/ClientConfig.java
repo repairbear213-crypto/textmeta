@@ -95,6 +95,8 @@ public final class ClientConfig {
 
     // ---- 設定画面(/textmetademo の Settings タブ)からの変更。値を設定して保存し、焼き込みを更新する
     public static void setAnimations(boolean v) { ANIMATIONS.set(v); saveAndBake(); }
+    public static void setBookPreview(boolean v) { BOOK_PREVIEW.set(v); saveAndBake(); }
+    public static void setKeepIconsPlain(boolean v) { KEEP_ICONS_PLAIN.set(v); saveAndBake(); }
     public static void setEffectIntensity(double v) { EFFECT_INTENSITY.set(Math.max(0.0, Math.min(1.0, v))); saveAndBake(); }
     public static void setEffectLocation(int i, boolean v) { if (i >= 0 && i < TextContext.COUNT) { LOCATIONS[i].set(v); saveAndBake(); } }
     public static void setGroupDisabled(String group, boolean disabled) {

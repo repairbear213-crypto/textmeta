@@ -16,7 +16,7 @@ public final class TextMetaParser {
     /** layers は解析結果として内部で構築される(外側→内側)。呼び出し側は変更しないこと。 */
     public record Span(String text, List<TextMeta> layers) {}
 
-    private static final int MAX_INPUT = 32_767, MAX_GROUP = 1024, MAX_SPANS = 1024, MAX_DEPTH = 6, BUDGET = 200_000;
+    private static final int MAX_INPUT = 32_767, MAX_GROUP = 2048, MAX_SPANS = 1024, MAX_DEPTH = 6, BUDGET = 200_000;
 
     private static final class Ctx {
         final String src;

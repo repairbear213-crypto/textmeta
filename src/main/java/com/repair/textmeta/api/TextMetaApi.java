@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -43,6 +44,16 @@ public final class TextMetaApi {
 
     /** "item.minecraft.netherite_*" のようなワイルドカードの翻訳キー定義。* は任意の文字列、? は任意の1文字。 */
     private record KeyPattern(String source, Pattern regex, TextMeta meta, int literal) {}
+
+    /** 一致したキーごとに中身が変わるワイルドカード定義("@copy:" の * 引き継ぎ)。 */
+    private static volatile Map<String, Function<String, TextMeta>> dynamicStyles = Map.of();
+
+    /** ワイルドカード定義 p をキーに適用するときのメタデータ。適用できなければ null。 */
+    @Nullable
+    private static TextMeta patternMeta(KeyPattern p, String key) {
+        Function<String, TextMeta> f = dynamicStyles.get(p.source());
+        return f == null ? p.meta() : f.apply(key);
+    }
 
     /** key_styles の "!パターン" による除外。only が null ならすべてのワイルドカード・実績の種類の指定から外し、指定があればそのワイルドカードだけから外す。 */
     private record Exclusion(Pattern regex, @Nullable String only) {}
@@ -155,6 +166,13 @@ public final class TextMetaApi {
      *                   パターンに一致するキーは、(対象のワイルドカードの、または全部の)ワイルドカードと実績の種類の指定から外れる。完全一致の定義は残る
      */
     public static void setKeyStyles(Map<String, TextMeta> map, List<String[]> exclusions) {
+        setKeyStyles(map, exclusions, Map.of());
+    }
+
+    /** @param dynamic map 内のワイルドカードのうち、一致したキーごとにメタデータを作るもの(結果はキーごとに記憶する) */
+    public static void setKeyStyles(Map<String, TextMeta> map, List<String[]> exclusions,
+                                    Map<String, Function<String, TextMeta>> dynamic) {
+        dynamicStyles = Map.copyOf(dynamic);
         List<Exclusion> ex = new ArrayList<>();
         for (String[] e : exclusions) {
             String only = e.length > 1 && e[1] != null && !e[1].isBlank() ? e[1].trim() : null;
@@ -214,7 +232,11 @@ public final class TextMetaApi {
                 if (c != NONE) return (TextMeta) c;
             } else {
                 TextMeta found = null;
-                for (KeyPattern p : pats) if (p.regex().matcher(key).matches() && !excluded(p.source(), key)) found = p.meta();
+                for (KeyPattern p : pats) {
+                    if (!p.regex().matcher(key).matches() || excluded(p.source(), key)) continue;
+                    TextMeta pm = patternMeta(p, key);
+                    if (pm != null) found = pm;
+                }
                 if (KEY_CACHE.size() > 8192) KEY_CACHE.clear();
                 KEY_CACHE.put(key, found == null ? NONE : found);
                 if (found != null) return found;
@@ -292,7 +314,9 @@ public final class TextMetaApi {
     public static String matchedDefinition(String key) {
         if (keyStyles.containsKey(key)) return key;
         String found = null;
-        for (KeyPattern p : keyPatterns) if (p.regex().matcher(key).matches() && !excluded(p.source(), key)) found = p.source();
+        for (KeyPattern p : keyPatterns) {
+            if (p.regex().matcher(key).matches() && !excluded(p.source(), key) && patternMeta(p, key) != null) found = p.source();
+        }
         if (found != null || !advancementStyles || excluded(null, key)) return found;
         String t = AdvancementTypes.titleType(key);
         if (t != null && keyStyles.containsKey("@advancement:" + t)) return "@advancement:" + t;

@@ -1,4 +1,8 @@
 {
+  "textmeta.demo.settings.bookpreview": "Book preview",
+  "textmeta.demo.settings.keepicons": "Keep icons plain",
+  "textmeta.keyinfo.overlay.on": "Key info in tooltips: on",
+  "textmeta.keyinfo.overlay.off": "Key info in tooltips: off",
   "textmeta.keyinfo.none": "Hold an item, or look at a block or entity.",
   "textmeta.demo.title": "TextMeta Demo",
   "textmeta.demo.tab.editor": "Editor",

@@ -32,6 +32,7 @@ Put quotes around values that contain `,` `}` or spaces: `ruby="a,b"`. Commas in
 | force_color | `color=gold,force_color` | in translation key styles: use this colour even if the text already has one (rarity colours, grey descriptions) |
 | fx | `fx=wave` / `fx="fade(from=none,to=red,time=1) wave"` | see Effects |
 | cooldown, stagger, delay, repeat | `cooldown=10~20` | timing of effects |
+| once | `once` | play once each time the text appears (same as `repeat=1`; no effect if the last step has no end, so give it a `time`) |
 
 ### Nesting
 
@@ -47,7 +48,7 @@ Play in order with a space (or `>`), or at the same time with `+`: `fx="fade(fro
 
 | Name | Arguments |
 |---|---|
-| bob / wave | speed, amp, phase, time |
+| bob / wave | speed, amp, phase, dir (`up` or `down` only), time |
 | shake | speed, amp, time |
 | spin | speed, turns, dir=cw\|ccw, ease=smooth\|linear |
 | tilt | dir=left\|right\|up\|down, deg, in, hold, back=same\|fast, out |
@@ -71,6 +72,11 @@ Notes:
 - `swap` shows the new text in the same slots as the original, so keep the length similar. `,` `(` `)` `=` cannot be used in the text.
 - `shuffle` works on up to 64 characters per group.
 - `smooth=0.4` on `shuffle` / `swap` cross-fades the change instead of switching instantly.
+- `from` / `to` of `fade` and `tint` also accept `lighter` and `darker`, based on the text colour.
+- `amp` of `shake`, `bob` and `wave` is measured in GUI pixels (1 is one pixel of the normal font).
+- When effects of the same kind overlap (with `+` or nested markup), movement adds up, scale multiplies, and for colour the inner or later one wins.
+- Each `fx_add` loops on its own length. To keep them in step, give them the same total length (pad with `wait`) and avoid random `cooldown` ranges.
+- `fx` can be up to 1000 characters.
 - Any effect can run only on random characters at random moments: add `random=0.15` (chance per character), `every=1.2` (seconds between draws) and `lasts=0.6` (seconds each time). Example: `spin(turns=1,random=0.15,every=1.2,lasts=0.6)`. Add `continuous=1` to base the draws on real time, so each repeat (cooldown) picks different characters instead of the same ones.
 - `shatter(fall=250,fade=1,back=0)` makes the pieces fall away and fade out.
 - `flip` squashes the text instead of mirroring it, and always returns to the full width when it ends.
@@ -114,6 +120,7 @@ Style any translatable text with `assets/textmeta/key_styles.json`, or with any 
 - Add `"_requires": ["create"]` to a file to load it only when those mods are installed (`"_requires_any"` = at least one, `"_excludes"` = none of them). Keys starting with `_` are not definitions.
 - Text that already has its own colour keeps it unless you add `force_color`.
 - Short forms: `"#A0522D"` sets only a colour, and a defined style name can be written without `metadata_key=`. So with a style `wood` (a shared motion) you can write one short line per key: `"item.minecraft.oak_planks": "wood,#C8A165"`.
+- Reuse another key: `"@copy:<key>"`, with extra values after a comma, for example `"block.minecraft.trapped_chest": "@copy:block.minecraft.chest,fx_add=shake"`. A `*` in the copied key is filled with what `*` matched: `"item.minecraft.*_spawn_egg": "@copy:entity.minecraft.*"`. If the copied key has no style, the line is ignored.
 - Advancements: `"@advancement:task"`, `"@advancement:goal"` and `"@advancement:challenge"` style the titles of every advancement of that type (add `:description` for the descriptions, e.g. `"@advancement:challenge:description"`). An exact key or a wildcard still wins.
 
 Markup inside lang values (`"key": "{{text}fx=wave}"`) also works.
@@ -162,6 +169,7 @@ Text inside a component that already has its own insertion (for example entity n
 
 - `/textmeta preview <markup>`, `/textmeta say <markup>` (op)
 - `/textmetakeyinfo` (client_side): shows the translation keys of the held item, or of the block or entity you are looking at, and which style applies. Click a key to copy it.
+- `/textmetakeyinfo overlay` (client_side): turns on or off the key and style lines in item tooltips.
 - `/textmetademo` (client_side): **Editor** for free input (every preset is shown below, scroll with the mouse wheel), **Effects** to preview every effect (including those from other mods), **Keys** for the keys that work without effects, **Styles** to check resource pack styles, **Settings** to switch effects, strength, places and groups without editing the config file
 
 ## API

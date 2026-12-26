@@ -51,7 +51,7 @@ public final class Timeline {
             boolean groupInfinite = false;
             for (String token : splitTop(groups.get(g), false)) {
                 if (steps.size() >= MAX_STEPS) break;
-                Object[] built = build(token, globals);
+                Object[] built = build(token, globals, null);
                 if (built == null) continue;
                 TextEffect effect = (TextEffect) built[0];
                 double d = (Double) built[1];
@@ -70,9 +70,10 @@ public final class Timeline {
     }
 
     @Nullable
-    private static Object[] build(String token, Map<String, String> globals) {
+    private static Object[] build(String token, Map<String, String> globals, @Nullable List<String> unknown) {
         String name = token;
         Map<String, String> merged = new HashMap<>(globals);
+        List<String> written = new ArrayList<>();             // かっこ内に書かれた引数
         int p = token.indexOf('(');
         if (p >= 0) {
             if (!token.endsWith(")")) return null;
@@ -80,7 +81,9 @@ public final class Timeline {
             for (String part : token.substring(p + 1, token.length() - 1).split(",")) {
                 int eq = part.indexOf('=');
                 if (eq > 0 && merged.size() < 24) {
-                    merged.put(part.substring(0, eq).trim().toLowerCase(Locale.ROOT), part.substring(eq + 1).trim());
+                    String key = part.substring(0, eq).trim().toLowerCase(Locale.ROOT);
+                    merged.put(key, part.substring(eq + 1).trim());
+                    written.add(key);
                 }
             }
         }
@@ -95,7 +98,20 @@ public final class Timeline {
         if (params.has("random")) effect = new RandomGate(effect, params);   // どの演出も「ランダムな文字だけ」にできる
         double d = params.has("time") ? Math.max(0.05, params.num("time", 1f)) : effect.defaultDuration();
         if (!Double.isInfinite(d)) d = Math.max(0.05, d);
+        // 他の mod の演出は、引数を後から読むことがあるので調べない
+        if (unknown != null && id.getNamespace().equals("textmeta")) {
+            for (String key : written) if (!params.wasRead(key)) unknown.add(name + "(" + key + "=)");
+        }
         return new Object[]{effect, d};
+    }
+
+    /** 組み込みの演出に指定された、使われない引数(誤記の可能性)。読み込み時の警告用。 */
+    public static List<String> unknownParams(String spec) {
+        List<String> unknown = new ArrayList<>();
+        for (String group : splitTop(spec, true)) {
+            for (String token : splitTop(group, false)) build(token, Map.of(), unknown);
+        }
+        return unknown;
     }
 
     private static List<String> splitTop(String s, boolean sequential) {

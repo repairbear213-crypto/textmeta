@@ -2,6 +2,12 @@
 
 Versioning: bug fixes +0.0.1, new features +0.1.
 
+## 0.15.4
+- Added: `scope=all` to also style text added after a name, and `legacy=ignore` to replace `§` colour codes with your own style.
+- Added: `/textmetakeyinfo tree` shows how a name is put together.
+- Added: change one effect value when copying a style, for example `bob.dir=up`.
+- Improved: copies with `*` (such as spawn eggs) now also follow group styles of the copied name.
+
 ## 0.15.3
 - Added: text rules can target translated text with `"key"` (for example, only the numbers in death messages).
 

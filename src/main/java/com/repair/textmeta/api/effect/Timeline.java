@@ -89,6 +89,11 @@ public final class Timeline {
         }
         name = name.trim().toLowerCase(Locale.ROOT);
         if (name.isEmpty()) return null;
+        // "bob.dir=up" のような指定は、かっこ内の値より優先する(引き継いだ演出の一部だけを変える)
+        String prefix = name + ".";
+        for (Map.Entry<String, String> e : globals.entrySet()) {
+            if (e.getKey().startsWith(prefix)) merged.put(e.getKey().substring(prefix.length()), e.getValue());
+        }
         ResourceLocation id = ResourceLocation.tryParse(name.indexOf(':') < 0 ? "textmeta:" + name : name);
         if (id == null) return null;
         TextEffectFactory factory = TextEffects.factory(id);

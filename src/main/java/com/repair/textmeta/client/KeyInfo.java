@@ -6,7 +6,9 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentContents;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.contents.LiteralContents;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -14,6 +16,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -26,6 +29,47 @@ final class KeyInfo {
 
     private static boolean overlay;
     private static final int OVERLAY_KEYS = 8;
+
+    private static final int MAX_TREE_LINES = 30;
+
+    /** /textmetakeyinfo tree: 名前がどのコンポーネントで組み立てられているか(付け足しの有無)を表示する。 */
+    static int showTree() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return 0;
+        ItemStack stack = mc.player.getMainHandItem();
+        Component name = null;
+        if (!stack.isEmpty()) name = stack.getHoverName();
+        else if (mc.hitResult instanceof BlockHitResult block && block.getType() == HitResult.Type.BLOCK) {
+            name = mc.level.getBlockState(block.getBlockPos()).getBlock().getName();
+        } else if (mc.hitResult instanceof EntityHitResult entity) name = entity.getEntity().getDisplayName();
+        if (name == null) {
+            send(mc, Component.translatable("textmeta.keyinfo.none"));
+            return 0;
+        }
+        List<String> out = new ArrayList<>();
+        tree(name, "", 0, out);
+        // そのまま表示すると解釈されるので、{{ と § は置き換える
+        for (String line : out) send(mc, Component.literal(line.replace("{{", "{ {").replace('\u00a7', '&')).withStyle(ChatFormatting.GRAY));
+        return 1;
+    }
+
+    private static void tree(Component c, String role, int depth, List<String> out) {
+        if (depth > MAX_DEPTH || out.size() >= MAX_TREE_LINES) return;
+        String body;
+        if (c.getContents() instanceof TranslatableContents tc) body = "translate " + tc.getKey();
+        else if (c.getContents() instanceof LiteralContents lit) body = "text \"" + lit.text() + "\"";
+        else if (c.getContents() == ComponentContents.EMPTY) body = "empty";
+        else body = c.getContents().toString();
+        if (c.getStyle().getColor() != null) body += " color=" + c.getStyle().getColor().serialize();
+        out.add("  ".repeat(depth) + role + body);
+        if (c.getContents() instanceof TranslatableContents tc) {
+            for (Object a : tc.getArgs()) {
+                if (a instanceof Component ac) tree(ac, "arg: ", depth + 1, out);
+                else if (out.size() < MAX_TREE_LINES) out.add("  ".repeat(depth + 1) + "arg: " + a);
+            }
+        }
+        for (Component sib : c.getSiblings()) tree(sib, "+ added: ", depth + 1, out);
+    }
 
     static int toggleOverlay() {
         overlay = !overlay;

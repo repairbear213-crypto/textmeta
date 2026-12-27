@@ -32,7 +32,8 @@ public final class ClientForgeEvents {
             return 1;
         }));
         e.getDispatcher().register(Commands.literal("textmetakeyinfo").executes(ctx -> KeyInfo.show())
-                .then(Commands.literal("overlay").executes(ctx -> KeyInfo.toggleOverlay())));
+                .then(Commands.literal("overlay").executes(ctx -> KeyInfo.toggleOverlay()))
+                .then(Commands.literal("tree").executes(ctx -> KeyInfo.showTree())));
     }
 
     /** 受信チャット: 折り返し計算の前に解釈する(クライアント側のみ。バニラサーバーでも動く)。 */
@@ -107,6 +108,7 @@ public final class ClientForgeEvents {
     public static void onTagsUpdated(net.minecraftforge.event.TagsUpdatedEvent e) {
         com.repair.textmeta.api.CategoryStyles.invalidate();
         com.repair.textmeta.api.TextRules.invalidateKeys();
+        TextMetaApi.invalidateKeyCache();
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)

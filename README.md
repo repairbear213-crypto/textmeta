@@ -121,7 +121,11 @@ Style any translatable text with `assets/textmeta/key_styles.json`, or with any 
 - Text that already has its own colour keeps it unless you add `force_color`.
 - Short forms: `"#A0522D"` sets only a colour, and a defined style name can be written without `metadata_key=`. So with a style `wood` (a shared motion) you can write one short line per key: `"item.minecraft.oak_planks": "wood,#C8A165"`.
 - Reuse another key: `"@copy:<key>"`, with extra values after a comma, for example `"block.minecraft.trapped_chest": "@copy:block.minecraft.chest,fx_add=shake"`. A `*` in the copied key is filled with what `*` matched: `"item.minecraft.*_spawn_egg": "@copy:entity.minecraft.*"`. If the copied key has no style, the line is ignored.
-- Groups: `"@enchantment:curse"`, `"@item:#minecraft:swords"` (an item tag; works once you are in a world), `"@entity:monster"` (`monster`, `creature`, `ambient`, `water_creature`, `water_ambient`, `underground_water_creature`, `axolotls`, `misc`) and `"@attribute"` (every attribute name, including those from other mods). An exact key or a wildcard wins; if several groups match, the later one wins. `@copy:` cannot copy from a group.
+- `scope=all` also styles text that was added after the name (such as an enchantment level). The default, `scope=text`, styles only the translated text.
+- `legacy=ignore` removes `§` codes from the translated text, so the style alone decides the colour.
+- `<effect>.<value>` replaces a value written inside that effect, for example `"@copy:block.minecraft.chest,bob.dir=up"`.
+- A copy with `*` also follows groups, so `"item.minecraft.*_spawn_egg": "@copy:entity.minecraft.*"` works for mobs that only have a group style. To copy a group style directly, use `"@copy:@entity:monster"`.
+- Groups: `"@enchantment:curse"`, `"@item:#minecraft:swords"` (an item tag; works once you are in a world), `"@entity:monster"` (`monster`, `creature`, `ambient`, `water_creature`, `water_ambient`, `underground_water_creature`, `axolotls`, `misc`) and `"@attribute"` (every attribute name, including those from other mods). An exact key or a wildcard wins; if several groups match, the later one wins.
 - Values after a style name override that style, for example `"wood,speed=2"` (values written inside the style's parentheses stay as they are).
 - Advancements: `"@advancement:task"`, `"@advancement:goal"` and `"@advancement:challenge"` style the titles of every advancement of that type (add `:description` for the descriptions, e.g. `"@advancement:challenge:description"`). An exact key or a wildcard still wins.
 
@@ -179,6 +183,7 @@ Text inside a component that already has its own insertion (for example entity n
 
 - `/textmeta preview <markup>`, `/textmeta say <markup>` (op)
 - `/textmetakeyinfo` (client_side): shows the translation keys of the held item, or of the block or entity you are looking at, and which style applies. Click a key to copy it.
+- `/textmetakeyinfo tree` (client_side): shows how the name of the held item (or what you are looking at) is put together.
 - `/textmetakeyinfo overlay` (client_side): turns on or off the key and style lines in item tooltips.
 - `/textmetademo` (client_side): **Editor** for free input (every preset is shown below, scroll with the mouse wheel), **Effects** to preview every effect (including those from other mods), **Keys** for the keys that work without effects, **Styles** to check resource pack styles, **Settings** to switch effects, strength, places and groups without editing the config file
 

@@ -88,6 +88,8 @@ public final class KeyCopies {
             target = filled.toString();
         }
         Def found = find(target, depth + 1);
+        // * で引き継ぐ先にキーの指定が無ければ、分類の指定に従う(卵がモブの分類に従うなど)。実行時にだけ通る
+        if (found == null && target(d.body()).indexOf('*') >= 0) found = findGroup(target, depth + 1);
         if (found == null) return null;
         String extra = extra(d.body());
         return new Def(extra.isBlank() ? found.body() : found.body() + "," + extra, d.intensity() * found.intensity());
@@ -104,6 +106,14 @@ public final class KeyCopies {
             if (r != null) return r;
         }
         return null;
+    }
+
+    @Nullable
+    private Def findGroup(String key, int depth) {
+        String selector = CategoryStyles.match(key);
+        if (selector == null || excluded("", key)) return null;
+        Def d = defs.get(selector);
+        return d == null ? null : resolve(selector, d, key, depth);
     }
 
     private boolean excluded(String source, String key) {

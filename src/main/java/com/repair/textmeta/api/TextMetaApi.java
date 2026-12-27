@@ -1,5 +1,6 @@
 package com.repair.textmeta.api;
 
+import net.minecraft.ChatFormatting;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 import com.google.common.collect.MapMaker;
@@ -47,6 +48,9 @@ public final class TextMetaApi {
 
     /** 一致したキーごとに中身が変わるワイルドカード定義("@copy:" の * 引き継ぎ)。 */
     private static volatile Map<String, Function<String, TextMeta>> dynamicStyles = Map.of();
+
+    /** タグの更新で、分類に従うワイルドカード定義の結果が変わることがある。 */
+    public static void invalidateKeyCache() { KEY_CACHE.clear(); }
 
     /** ワイルドカード定義 p をキーに適用するときのメタデータ。適用できなければ null。 */
     @Nullable
@@ -403,19 +407,31 @@ public final class TextMetaApi {
                     na[i] = a;
                 }
             }
-            MutableComponent templ = own && templateHasMarkup(tc) ? fromTemplate(tc, na) : null;
-            if (templ == null && own && TextRules.hasKeyRules(tc.getKey()) && !templateHasMarkup(tc)) {
-                TextMeta keyMeta = keyStyle(tc.getKey());
-                templ = fromKeyRules(tc, na, keyMeta == null ? null : keyMeta.toStyle().getInsertion());
+            TextMeta km = own ? keyStyle(tc.getKey()) : null;
+            // legacy=ignore: 訳文の § コードを取り除いて、キー定義の色と装飾を使う
+            boolean strip = km != null && "ignore".equals(km.extras().get("legacy"));
+            if (strip) {
+                for (int i = 0; i < na.length; i++) {
+                    if (na[i] instanceof String s && s.indexOf('\u00a7') >= 0) {
+                        na[i] = ChatFormatting.stripFormatting(s);
+                        changed = true;
+                    }
+                }
+                strip = template(Language.getInstance(), tc).indexOf('\u00a7') >= 0;
             }
+            MutableComponent templ = own && templateHasMarkup(tc) ? fromTemplate(tc, na, strip) : null;
+            if (templ == null && own && TextRules.hasKeyRules(tc.getKey()) && !templateHasMarkup(tc)) {
+                templ = fromKeyRules(tc, na, km == null ? null : km.toStyle().getInsertion(), strip);
+            }
+            if (templ == null && strip) templ = fromTemplate(tc, na, true);
             if (templ != null) {
                 res = MutableComponent.create(ComponentContents.EMPTY);
                 res.append(templ);
             } else {
                 res = MutableComponent.create(changed ? new TranslatableContents(tc.getKey(), tc.getFallback(), na) : tc);
             }
-            TextMeta km = own ? keyStyle(tc.getKey()) : null;
             if (km != null) {
+                boolean all = "all".equals(km.extras().get("scope"));   // scope=all: 付け足しにも演出を掛ける
                 Style ks = km.toStyle();
                 Style explicit = style;
                 style = style.applyTo(ks);                          // 明示スタイルを優先し、足りない部分をキー定義で補う
@@ -427,15 +443,15 @@ public final class TextMetaApi {
                     // 外側は元の Style(UUID・ホバーなど)のままにして、演出の情報を持つ Style は内側のコンポーネントに載せる
                     style = style.withInsertion(ks.getInsertion());
                     res.setStyle(style);
-                    for (Component sib : c.getSiblings()) res.append(sub(sib, depth + 1));
                     MutableComponent outer = MutableComponent.create(ComponentContents.EMPTY);
                     outer.setStyle(explicit);
                     outer.append(res);
+                    for (Component sib : c.getSiblings()) (all ? res : outer).append(sub(sib, depth + 1));
                     DONE.add(res);
                     DONE.add(outer);
                     return outer;
                 }
-                if (!c.getSiblings().isEmpty()) {
+                if (!all && !c.getSiblings().isEmpty()) {
                     // 後ろに付け足された文(例: ワールド選択の「ゲームモード, チート, バージョン」)にまで、
                     // このキーの演出が及ばないようにする。演出は翻訳文だけに載せ、付け足しは元のスタイルのまま外側に並べる
                     res.setStyle(style);
@@ -476,9 +492,10 @@ public final class TextMetaApi {
 
     /** 訳文の %s を私用領域の文字に置き換えてからマークアップ解釈し、後で引数 Component を差し込む。 */
     @Nullable
-    private static MutableComponent fromTemplate(TranslatableContents tc, Object[] args) {
+    private static MutableComponent fromTemplate(TranslatableContents tc, Object[] args, boolean strip) {
         if (args.length > MAX_ARGS) return null;
         String fmt = template(Language.getInstance(), tc);
+        if (strip) fmt = ChatFormatting.stripFormatting(fmt);
         Matcher m = FORMAT.matcher(fmt);
         StringBuilder sb = new StringBuilder();
         int last = 0, next = 0;
@@ -502,7 +519,9 @@ public final class TextMetaApi {
         for (int i = 0; i < args.length; i++) {
             comps[i] = args[i] instanceof Component ac ? ac : Component.literal(String.valueOf(args[i]));
         }
-        return fill(parseCached(sb.toString()), comps);
+        // マークアップが無い訳文は解釈を通さない(\ などをそのまま残す)
+        String text = sb.toString();
+        return fill(text.contains("{{") ? parseCached(text) : Component.literal(text), comps);
     }
 
     /**
@@ -510,10 +529,12 @@ public final class TextMetaApi {
      * @param keyInsertion キー指定の演出。ルールの演出はこれに重ねる
      */
     @Nullable
-    private static MutableComponent fromKeyRules(TranslatableContents tc, Object[] processed, @Nullable String keyInsertion) {
+    private static MutableComponent fromKeyRules(TranslatableContents tc, Object[] processed, @Nullable String keyInsertion,
+                                                 boolean strip) {
         String key = tc.getKey();
         Object[] args = tc.getArgs();
         String fmt = template(Language.getInstance(), tc);
+        if (strip) fmt = ChatFormatting.stripFormatting(fmt);
         Matcher m = FORMAT.matcher(fmt);
         MutableComponent out = Component.empty();
         StringBuilder fixed = new StringBuilder();

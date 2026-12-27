@@ -2,6 +2,13 @@
 
 Versioning: bug fixes +0.0.1, new features +0.1.
 
+## 0.15.3
+- Added: text rules can target translated text with `"key"` (for example, only the numbers in death messages).
+
+## 0.15.2
+- Added: style whole groups at once with `@enchantment:curse`, `@item:#<tag>`, `@entity:<category>` and `@attribute` in key styles.
+- Fixed: the style of a translation key also covered text added after it (for example the game mode line in the world list).
+
 ## 0.15.1
 - Added: `dir=up` / `dir=down` for `bob` and `wave`, and `to=lighter` / `to=darker` for `fade` and `tint`.
 - Added: `once` to play an effect a single time each time the text appears.

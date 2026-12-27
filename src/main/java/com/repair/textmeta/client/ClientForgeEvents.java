@@ -102,6 +102,13 @@ public final class ClientForgeEvents {
         for (String k : keys) tip.add(at++, Component.translatable(k));
     }
 
+    /** タグが届いたら、タグを使う分類指定を判定し直す。 */
+    @SubscribeEvent
+    public static void onTagsUpdated(net.minecraftforge.event.TagsUpdatedEvent e) {
+        com.repair.textmeta.api.CategoryStyles.invalidate();
+        com.repair.textmeta.api.TextRules.invalidateKeys();
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onTooltipKeyInfo(ItemTooltipEvent e) { KeyInfo.appendTo(e.getItemStack(), e.getToolTip()); }
 

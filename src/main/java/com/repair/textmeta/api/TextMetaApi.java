@@ -195,6 +195,7 @@ public final class TextMetaApi {
         boolean adv = false;
         for (String k : exact.keySet()) if (k.startsWith("@advancement:")) { adv = true; break; }
         advancementStyles = adv;
+        CategoryStyles.set(map.keySet());       // 定義順のまま渡す
         KEY_CACHE.clear();
     }
 
@@ -241,6 +242,12 @@ public final class TextMetaApi {
                 KEY_CACHE.put(key, found == null ? NONE : found);
                 if (found != null) return found;
             }
+        }
+        // 分類での一括指定(個別のキーとワイルドカードより後)
+        String selector = CategoryStyles.match(key);
+        if (selector != null && !excluded(null, key)) {
+            m = keyStyles.get(selector);
+            if (m != null) return m;
         }
         // 実績の種類ごとの一括指定。実績の表示情報は後から届くので、結果は記憶しない
         if (advancementStyles && !excluded(null, key)) {
@@ -317,7 +324,10 @@ public final class TextMetaApi {
         for (KeyPattern p : keyPatterns) {
             if (p.regex().matcher(key).matches() && !excluded(p.source(), key) && patternMeta(p, key) != null) found = p.source();
         }
-        if (found != null || !advancementStyles || excluded(null, key)) return found;
+        if (found != null || excluded(null, key)) return found;
+        String selector = CategoryStyles.match(key);
+        if (selector != null) return selector;
+        if (!advancementStyles) return null;
         String t = AdvancementTypes.titleType(key);
         if (t != null && keyStyles.containsKey("@advancement:" + t)) return "@advancement:" + t;
         t = AdvancementTypes.descriptionType(key);
@@ -344,7 +354,7 @@ public final class TextMetaApi {
             return !TextRules.isEmpty() && !isOurs(c) && TextRules.matches(t);
         }
         if (ct instanceof TranslatableContents tc) {
-            return (keyStyle(tc.getKey()) != null || templateHasMarkup(tc)) && !DONE.contains(c);
+            return (keyStyle(tc.getKey()) != null || templateHasMarkup(tc) || TextRules.hasKeyRules(tc.getKey())) && !DONE.contains(c);
         }
         return false;
     }
@@ -394,6 +404,10 @@ public final class TextMetaApi {
                 }
             }
             MutableComponent templ = own && templateHasMarkup(tc) ? fromTemplate(tc, na) : null;
+            if (templ == null && own && TextRules.hasKeyRules(tc.getKey()) && !templateHasMarkup(tc)) {
+                TextMeta keyMeta = keyStyle(tc.getKey());
+                templ = fromKeyRules(tc, na, keyMeta == null ? null : keyMeta.toStyle().getInsertion());
+            }
             if (templ != null) {
                 res = MutableComponent.create(ComponentContents.EMPTY);
                 res.append(templ);
@@ -417,6 +431,18 @@ public final class TextMetaApi {
                     MutableComponent outer = MutableComponent.create(ComponentContents.EMPTY);
                     outer.setStyle(explicit);
                     outer.append(res);
+                    DONE.add(res);
+                    DONE.add(outer);
+                    return outer;
+                }
+                if (!c.getSiblings().isEmpty()) {
+                    // 後ろに付け足された文(例: ワールド選択の「ゲームモード, チート, バージョン」)にまで、
+                    // このキーの演出が及ばないようにする。演出は翻訳文だけに載せ、付け足しは元のスタイルのまま外側に並べる
+                    res.setStyle(style);
+                    MutableComponent outer = MutableComponent.create(ComponentContents.EMPTY);
+                    outer.setStyle(explicit);
+                    outer.append(res);
+                    for (Component sib : c.getSiblings()) outer.append(sub(sib, depth + 1));
                     DONE.add(res);
                     DONE.add(outer);
                     return outer;
@@ -477,6 +503,84 @@ public final class TextMetaApi {
             comps[i] = args[i] instanceof Component ac ? ac : Component.literal(String.valueOf(args[i]));
         }
         return fill(parseCached(sb.toString()), comps);
+    }
+
+    /**
+     * 翻訳キーを条件にした text_rules を、訳文の固定部分と引数のそれぞれに適用する。どこにも当てはまらなければ null。
+     * @param keyInsertion キー指定の演出。ルールの演出はこれに重ねる
+     */
+    @Nullable
+    private static MutableComponent fromKeyRules(TranslatableContents tc, Object[] processed, @Nullable String keyInsertion) {
+        String key = tc.getKey();
+        Object[] args = tc.getArgs();
+        String fmt = template(Language.getInstance(), tc);
+        Matcher m = FORMAT.matcher(fmt);
+        MutableComponent out = Component.empty();
+        StringBuilder fixed = new StringBuilder();
+        boolean[] hit = {false};
+        int last = 0, next = 0;
+        try {
+            while (m.find()) {
+                fixed.append(fmt, last, m.start());
+                last = m.end();
+                String spec = m.group(2);
+                if ("%".equals(spec)) { fixed.append('%'); continue; }
+                if (!"s".equals(spec)) return null;
+                String idx = m.group(1);
+                int i = idx != null ? Integer.parseInt(idx) - 1 : next++;
+                if (i < 0 || i >= args.length) return null;
+                appendRuled(out, fixed.toString(), key, keyInsertion, hit);
+                fixed.setLength(0);
+                Object a = args[i];
+                if (a instanceof Component ac) {
+                    // 文字だけの引数はルールの対象。名前などの翻訳される引数は、そのキー自身の指定のまま
+                    String markup = ac.getContents() instanceof LiteralContents lit && ac.getSiblings().isEmpty()
+                            && !isOurs(ac) && !lit.text().contains("{{") ? TextRules.toMarkup(lit.text(), key) : null;
+                    if (markup == null) out.append((Component) processed[i]);
+                    else {
+                        MutableComponent wrap = Component.empty().setStyle(ac.getStyle());
+                        wrap.append(layered(parseCached(markup), keyInsertion));
+                        DONE.add(wrap);
+                        out.append(wrap);
+                        hit[0] = true;
+                    }
+                } else if (a instanceof String s && s.contains("{{")) {
+                    out.append((Component) processed[i]);
+                } else {
+                    appendRuled(out, String.valueOf(a), key, keyInsertion, hit);
+                }
+            }
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        fixed.append(fmt, last, fmt.length());
+        appendRuled(out, fixed.toString(), key, keyInsertion, hit);
+        if (!hit[0]) return null;
+        DONE.add(out);
+        return out;
+    }
+
+    private static void appendRuled(MutableComponent out, String text, String key, @Nullable String keyInsertion, boolean[] hit) {
+        if (text.isEmpty()) return;
+        String markup = TextRules.toMarkup(text, key);
+        if (markup != null) hit[0] = true;
+        MutableComponent part = markup == null ? Component.literal(text) : layered(parseCached(markup), keyInsertion);
+        DONE.add(part);
+        out.append(part);
+    }
+
+    /** 解釈結果(共有されるので複製する)の演出を、キー指定の演出の内側に重ねる。 */
+    private static MutableComponent layered(Component node, @Nullable String keyInsertion) {
+        MutableComponent res = MutableComponent.create(node.getContents());
+        Style style = node.getStyle();
+        String own = style.getInsertion();
+        if (keyInsertion != null && own != null && own.startsWith(TextMetaCodec.PREFIX)) {
+            style = style.withInsertion(keyInsertion + "|" + own.substring(TextMetaCodec.PREFIX.length()));
+        }
+        res.setStyle(style);
+        for (Component sib : node.getSiblings()) res.append(layered(sib, keyInsertion));
+        DONE.add(res);
+        return res;
     }
 
     private static MutableComponent fill(Component node, Component[] args) {

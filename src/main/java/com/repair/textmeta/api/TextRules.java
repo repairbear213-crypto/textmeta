@@ -6,6 +6,9 @@ import com.google.common.cache.CacheBuilder;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -18,18 +21,62 @@ import java.util.regex.Pattern;
  */
 public final class TextRules {
     /** @param group 演出を付ける正規表現のグループ(0 で一致全体)  @param min/max 一致した部分を数値として読んだときの範囲(hasRange のときだけ) */
-    public record Rule(Pattern regex, int group, String style, boolean hasRange, double min, double max) {}
+    public record Rule(Pattern regex, int group, String style, boolean hasRange, double min, double max,
+                       @Nullable Predicate<String> keys) {
+        /** 翻訳キーの条件を持たないルール(翻訳キーを使わない文字が対象)。 */
+        public Rule(Pattern regex, int group, String style, boolean hasRange, double min, double max) {
+            this(regex, group, style, hasRange, min, max, null);
+        }
+    }
 
     private static final int MAX_TEXT = 512, MAX_SEGMENTS = 64;
-    private static volatile List<Rule> rules = List.of();
+    private static volatile List<Rule> rules = List.of();        // 条件なし
+    private static volatile List<Rule> keyRules = List.of();     // 翻訳キーの条件あり
+    private static final Map<String, List<Rule>> BY_KEY = new ConcurrentHashMap<>();
+    private static final Cache<String, Object> KEY_TEXT_CACHE = CacheBuilder.newBuilder().maximumSize(4096).build();
     private static final Cache<String, Object> CACHE = CacheBuilder.newBuilder().maximumSize(4096).build();
     private static final Object NONE = new Object();
 
     private TextRules() {}
 
     public static void set(List<Rule> list) {
-        rules = List.copyOf(list);
+        rules = list.stream().filter(r -> r.keys() == null).toList();
+        keyRules = list.stream().filter(r -> r.keys() != null).toList();
         CACHE.invalidateAll();
+        invalidateKeys();
+    }
+
+    /** タグの更新などで、翻訳キーの判定をやり直す。 */
+    public static void invalidateKeys() {
+        BY_KEY.clear();
+        KEY_TEXT_CACHE.invalidateAll();
+    }
+
+    /** この翻訳キーを条件にしたルールがあるか。 */
+    static boolean hasKeyRules(String key) { return !keyRules.isEmpty() && !rulesFor(key).isEmpty(); }
+
+    private static List<Rule> rulesFor(String key) {
+        List<Rule> found = BY_KEY.get(key);
+        if (found == null) {
+            found = keyRules.stream().filter(r -> r.keys().test(key)).toList();
+            if (BY_KEY.size() > 8192) BY_KEY.clear();
+            BY_KEY.put(key, found);
+        }
+        return found;
+    }
+
+    /** 翻訳キー key の文の一部に、そのキーを条件にしたルールを適用する。当てはまらなければ null。 */
+    @Nullable
+    static String toMarkup(String text, String key) {
+        if (text.isEmpty() || text.length() > MAX_TEXT) return null;
+        List<Rule> rs = rulesFor(key);
+        if (rs.isEmpty()) return null;
+        String cacheKey = key + '\0' + text;
+        Object c = KEY_TEXT_CACHE.getIfPresent(cacheKey);
+        if (c != null) return c == NONE ? null : (String) c;
+        String out = compute(text, rs);
+        KEY_TEXT_CACHE.put(cacheKey, out == null ? NONE : out);
+        return out;
     }
 
     public static boolean isEmpty() { return rules.isEmpty(); }

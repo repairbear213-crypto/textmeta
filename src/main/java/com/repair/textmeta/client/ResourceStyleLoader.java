@@ -2,6 +2,7 @@ package com.repair.textmeta.client;
 
 import com.google.gson.JsonElement;
 import com.mojang.logging.LogUtils;
+import com.repair.textmeta.api.CategoryStyles;
 import com.repair.textmeta.api.KeyCopies;
 import com.repair.textmeta.api.StyleRegistry;
 import com.repair.textmeta.api.TextMeta;
@@ -84,6 +85,10 @@ public final class ResourceStyleLoader implements ResourceManagerReloadListener 
             forEachDefinition(f, (key, body) -> {
                 if (key.startsWith("!")) {                          // 除外: "!パターン": "" か "!パターン": "対象のワイルドカード"
                     exclusions.add(new String[]{key.substring(1), body});
+                    return;
+                }
+                if (key.startsWith("@") && !key.startsWith("@advancement:") && !CategoryStyles.isValid(key)) {
+                    LOGGER.warn("[textmeta] '{}': unknown selector (use @enchantment:curse, @item:#<tag>, @entity:<category> or @attribute)", key);
                     return;
                 }
                 // "@copy:" は、すべてのファイルを読んでから解決する(引き継ぎ先が後のファイルにあってもよい)

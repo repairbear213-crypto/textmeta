@@ -34,6 +34,29 @@ Put quotes around values that contain `,` `}` or spaces: `ruby="a,b"`. Commas in
 | cooldown, stagger, delay, repeat | `cooldown=10~20` | timing of effects |
 | once | `once` | play once each time the text appears (same as `repeat=1`; no effect if the last step has no end, so give it a `time`) |
 
+### Tags
+
+The same settings can be written as tags, which are easier to read when nested:
+
+```
+<ruby=だいやのもんど><color=aqua><fx=wave>ダイア</><fx=spin>モンド</></><size=0.5>の</></>
+```
+
+- `</>` closes the latest tag, and `</color>` closes by the first name in the tag (tags may overlap).
+- A tag starts with a setting name or a defined style name (`<metal>`), and needs its closing tag. Anything else, such as `<Steve>`, stays as text.
+- Write `\<` to show a tag as text. Quote values that contain `>`: `<fx="wave > spin">`.
+- Tags can wrap `{{ }}`, but are not read inside `{{ }}`.
+
+### Ranges
+
+`[1-3].fx=wave` styles only those characters. Counting starts at 1, and `[-1]` is the last character. It works in tags and in `{{ }}`:
+
+```
+<color=aqua,[1-3].fx=wave,[-1].size=0.5>ダイアモンドの</>
+```
+
+Ranges count characters, so use them for text that does not change (translations may move the positions).
+
 ### Nesting
 
 ```
@@ -98,6 +121,8 @@ Define a long style once in a resource pack and use it by a short name. This is 
 
 Values written next to `metadata_key` take priority over the definition. Open `/textmetademo` and use the **Styles** tab to see loaded styles.
 
+Built-in styles for materials: `metal`, `cloth`, `paper`, `wood` and `magic`. Use them as `style=metal`, or just `metal` in key styles, and change the colour with `"metal,#FFD700"`. A style with the same name in a resource pack replaces the built-in one.
+
 ### Translating effect names
 
 The **Effects** tab of the demo screen shows `textmeta.effect.<namespace>.<path>.name` and `.desc`, for example `textmeta.effect.mymod.bounce.name`. Add them to your mod's lang files.
@@ -113,22 +138,27 @@ Style any translatable text with `assets/textmeta/key_styles.json`, or with any 
 }
 ```
 
-- `*` matches any text and `?` any single character. An exact key wins over a wildcard; between wildcards the one with more fixed characters wins.
-- **Load order** (later definitions win): resource packs from the lowest to the highest priority; inside one pack, the single file (`key_styles.json`) first and then the files in the folder in path order. So a higher-priority pack's `key_styles.json` still overrides a lower pack's folder files, and a pack can always override its own single file from its folder.
-- `"!pattern": ""` removes the matching keys from every wildcard (and advancement type) style, for example `"!item.minecraft.petrified_*": ""` under `"item.minecraft.*_stairs"`. Put a wildcard in the value to remove them from that wildcard only. Exact keys are not affected.
-- Per file settings (keys starting with `_`): `"_group": "my_addon"` lets users switch the whole file off (setting `disabledGroups`, or the **Settings** tab of `/textmetademo`), and `"_intensity": 0.5` weakens every effect in the file (multiplied with each style's own `intensity`).
-- Add `"_requires": ["create"]` to a file to load it only when those mods are installed (`"_requires_any"` = at least one, `"_excludes"` = none of them). Keys starting with `_` are not definitions.
-- Text that already has its own colour keeps it unless you add `force_color`.
-- Short forms: `"#A0522D"` sets only a colour, and a defined style name can be written without `metadata_key=`. So with a style `wood` (a shared motion) you can write one short line per key: `"item.minecraft.oak_planks": "wood,#C8A165"`.
-- Reuse another key: `"@copy:<key>"`, with extra values after a comma, for example `"block.minecraft.trapped_chest": "@copy:block.minecraft.chest,fx_add=shake"`. A `*` in the copied key is filled with what `*` matched: `"item.minecraft.*_spawn_egg": "@copy:entity.minecraft.*"`. If the copied key has no style, the line is ignored.
-- `scope=all` also styles text that was added after the name (such as an enchantment level). The default, `scope=text`, styles only the translated text.
-- `legacy=ignore` removes `§` codes from the translated text, so the style alone decides the colour.
-- `<effect>.<value>` replaces a value written inside that effect, for example `"@copy:block.minecraft.chest,bob.dir=up"`.
-- A copy with `*` also follows groups, so `"item.minecraft.*_spawn_egg": "@copy:entity.minecraft.*"` works for mobs that only have a group style. To copy a group style directly, use `"@copy:@entity:monster"`.
-- Boss bars: `"<key>[bossbar=<colour>]"` (`pink`, `blue`, `red`, `green`, `yellow`, `purple`, `white`) is used for a boss bar name while the bar has that colour, for example `"entity.minecraft.wither[bossbar=blue]": "color=aqua,fx=wave"`. Otherwise the normal style applies.
-- Groups: `"@enchantment:curse"`, `"@item:#minecraft:swords"` (an item tag; works once you are in a world), `"@entity:monster"` (`monster`, `creature`, `ambient`, `water_creature`, `water_ambient`, `underground_water_creature`, `axolotls`, `misc`) and `"@attribute"` (every attribute name, including those from other mods). An exact key or a wildcard wins; if several groups match, the later one wins.
-- Values after a style name override that style, for example `"wood,speed=2"` (values written inside the style's parentheses stay as they are).
-- Advancements: `"@advancement:task"`, `"@advancement:goal"` and `"@advancement:challenge"` style the titles of every advancement of that type (add `:description` for the descriptions, e.g. `"@advancement:challenge:description"`). An exact key or a wildcard still wins.
+Which style wins: exact key > wildcard > group. Later packs win over earlier ones, and inside one pack the folder files win over `key_styles.json`. Text that already has its own colour keeps it unless you add `force_color`.
+
+| You want to | Write |
+|---|---|
+| Match many keys | `*` (any text) or `?` (one character). The more specific pattern wins |
+| Exclude keys from wildcards | `"!item.minecraft.petrified_*": ""` (put a wildcard in the value to exclude from that one only) |
+| Set only a colour, or use a named style | `"#A0522D"`, `"wood"`, `"wood,#A0522D"`, `"wood,speed=2"` |
+| Reuse another key | `"@copy:block.minecraft.chest,fx_add=shake"`. `*` is filled in: `"item.minecraft.*_spawn_egg": "@copy:entity.minecraft.*"` |
+| Reuse a group style | `"@copy:@entity:monster"` |
+| Change one effect value | `"@copy:block.minecraft.chest,bob.dir=up"` |
+| Style a group | `@enchantment:curse`, `@item:#minecraft:swords`, `@attribute`, `@entity:<category>` (`monster`, `creature`, `ambient`, `water_creature`, `water_ambient`, `underground_water_creature`, `axolotls`, `misc`) |
+| Style advancements by type | `@advancement:task`, `goal` or `challenge` (add `:description` for descriptions) |
+| Change with a boss bar | `"<key>[bossbar=blue]"` (the bar colour) or `"<key>[health<50]"` (percent left; wins over a colour) |
+| Include text added after a name | `scope=all` |
+| Ignore `§` codes | `legacy=ignore` |
+| Decorate icon characters too | `keep_icons=false` |
+
+Each file can also have these settings:
+
+- `"_group": "my_addon"` lets players switch the file off, and `"_intensity": 0.5` weakens its effects.
+- `"_requires"`, `"_requires_any"` and `"_excludes"` (lists of mod IDs) load the file only when they apply.
 
 Markup inside lang values (`"key": "{{text}fx=wave}"`) also works.
 
@@ -175,9 +205,10 @@ Component s = TextMetaApi.styled("plain text", "fx=pulse");                  // 
 
 Text inside a component that already has its own insertion (for example entity names) can only be styled through key styles, which keep the insertion safe.
 
-## Jade, books and other places
+## Jade, Better Advancements and books
 
-- **Jade / Jade Addons**: effects, ruby, outlines and key styles work in the Jade tooltip. Jade is its own place, `jade`, in the settings.
+- **Jade / Jade Addons**: effects, ruby, outlines and key styles work in the Jade tooltip.
+- **Better Advancements**: styled titles and descriptions are shown.
 - **Books**: written books and lecterns show `{{text}fx=...}` written in the pages. While you write a page with `{{ }}`, a preview appears next to the book. Book titles and other plain text can be styled with `text_rules`. Books are their own place, `book`.
 
 ## Commands

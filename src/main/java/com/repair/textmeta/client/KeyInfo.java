@@ -49,7 +49,7 @@ final class KeyInfo {
         List<String> out = new ArrayList<>();
         tree(name, "", 0, out);
         // そのまま表示すると解釈されるので、{{ と § は置き換える
-        for (String line : out) send(mc, Component.literal(line.replace("{{", "{ {").replace('\u00a7', '&')).withStyle(ChatFormatting.GRAY));
+        for (String line : out) send(mc, Component.literal(line.replace("{{", "{ {").replace("</", "< /").replace('\u00a7', '&')).withStyle(ChatFormatting.GRAY));
         return 1;
     }
 

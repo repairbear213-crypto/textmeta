@@ -1,39 +1,44 @@
 # Changelog
 
-Versioning: bug fixes +0.0.1, new features +0.1.
+## 0.15.7
+- Added: a tag style syntax, `<color=aqua>text</>`.
+- Added: style some characters of a text with ranges, such as `[1-3].fx=wave`.
+
+## 0.15.6
+- Added: built-in styles `metal`, `cloth`, `paper`, `wood` and `magic`.
+- Added: `[health<50]` to change a boss bar name as the boss gets weaker.
+- Added: `keep_icons=false` to style icon characters too.
+- Improved: `/textmetademo` shows the strength of each group.
+- Fixed: advancement titles were not styled with Better Advancements.
 
 ## 0.15.5
-- Added: boss bar names can change style with the bar colour, for example `"entity.minecraft.wither[bossbar=blue]"`.
-- Added: an API for other mods to style the name of a specific boss bar.
+- Added: boss bar names can change with the bar colour.
+- Added: an API for other mods to style a boss bar name.
 
 ## 0.15.4
-- Added: `scope=all` to also style text added after a name, and `legacy=ignore` to replace `§` colour codes with your own style.
-- Added: `/textmetakeyinfo tree` shows how a name is put together.
-- Added: change one effect value when copying a style, for example `bob.dir=up`.
-- Improved: copies with `*` (such as spawn eggs) now also follow group styles of the copied name.
+- Added: `scope=all`, `legacy=ignore` and `/textmetakeyinfo tree`.
+- Added: change one effect value when copying a style (`bob.dir=up`).
+- Improved: copies with `*` also follow group styles.
 
 ## 0.15.3
-- Added: text rules can target translated text with `"key"` (for example, only the numbers in death messages).
+- Added: text rules can target translated text with `"key"`.
 
 ## 0.15.2
-- Added: style whole groups at once with `@enchantment:curse`, `@item:#<tag>`, `@entity:<category>` and `@attribute` in key styles.
-- Fixed: the style of a translation key also covered text added after it (for example the game mode line in the world list).
+- Added: style whole groups (curses, item tags, mob categories, attributes).
+- Fixed: a key style also covered text added after the name, such as the game mode in the world list.
 
 ## 0.15.1
-- Added: `dir=up` / `dir=down` for `bob` and `wave`, and `to=lighter` / `to=darker` for `fade` and `tint`.
-- Added: `once` to play an effect a single time each time the text appears.
-- Added: `/textmetakeyinfo overlay` shows translation keys and their styles in item tooltips.
-- Added: settings for the book preview and icon characters in `/textmetademo`.
-- Improved: `fx` can now be up to 1000 characters, and the log points out misspelled effect parameters.
+- Added: `dir=up` / `dir=down`, `to=lighter` / `to=darker` and `once`.
+- Added: `/textmetakeyinfo overlay` and more settings in `/textmetademo`.
+- Improved: `fx` can be up to 1000 characters, and misspelled parameters are reported in the log.
 
 ## 0.15.0
-- Added: a styled preview next to the book while you write (setting: `bookPreview`).
-- Added: `@copy:` in key styles, to reuse the style of another key (for example, spawn eggs can follow their mobs).
-- Added: `/textmetakeyinfo` shows the translation keys of the held item (or what you are looking at) and which style applies.
-- Improved: the log now tells you about unknown colours and effects that are too long.
-- Improved: outlines and ink bleed are lighter to draw.
-- Fixed: styles on block and entity names were not shown in Jade.
-- Fixed: outlines looked jagged on text with thin strokes, such as Japanese text or Modern UI fonts.
+- Added: a preview next to the book while you write.
+- Added: `@copy:` to reuse the style of another key.
+- Added: `/textmetakeyinfo` to check which style applies.
+- Improved: lighter outlines and ink bleed, and clearer log warnings.
+- Fixed: styles on block and mob names were not shown in Jade.
+- Fixed: jagged outlines on thin text, such as Japanese or Modern UI fonts.
 
 ## 0.14.1
 - Fixed: icon glyphs (private use characters, such as the hunger icons that icon resource packs add to item names) were recoloured, outlined or swapped by styles and effects. They now keep their own colours. Movement, size and fade still apply. Setting: `keepIconsPlain` (on by default).

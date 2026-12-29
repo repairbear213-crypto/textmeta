@@ -17,7 +17,8 @@
     "JadeColorMixin",
     "BookEditAccessor",
     "GuiGraphicsMixin",
-    "BossHealthOverlayMixin"
+    "BossHealthOverlayMixin",
+    "BetterAdvancementWidgetMixin"
   ],
   "injectors": {
     "defaultRequire": 0

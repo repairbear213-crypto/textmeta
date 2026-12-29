@@ -39,6 +39,9 @@ final class DefinitionFiles {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Set<String> GROUPS = ConcurrentHashMap.newKeySet();
 
+    /** グループごとの _intensity(ファイルで違う場合の最小と最大)。設定画面の表示用。 */
+    private static final Map<String, double[]> STRENGTH = new ConcurrentHashMap<>();
+
     record Source(ResourceLocation file, Resource resource, boolean folder) {}
     record Options(@Nullable String group, double intensity) {}
     record Loaded(JsonObject root, Options options, Source source) {}
@@ -46,10 +49,18 @@ final class DefinitionFiles {
     private DefinitionFiles() {}
 
     /** 再読み込みの最初に呼ぶ(見つかったグループ名の一覧を作り直すため)。 */
-    static void beginReload() { GROUPS.clear(); }
+    static void beginReload() { GROUPS.clear(); STRENGTH.clear(); }
 
     /** 見つかったグループ名(オフのものも含む)。設定画面の一覧に使う。 */
     static Set<String> knownGroups() { return new TreeSet<>(GROUPS); }
+
+    /** そのグループの強さ("50%" や "30-100%")。すべて 100% なら空文字。 */
+    static String strength(String group) {
+        double[] r = STRENGTH.get(group);
+        if (r == null || r[0] >= 0.999) return "";
+        long lo = Math.round(r[0] * 100), hi = Math.round(r[1] * 100);
+        return lo == hi ? lo + "%" : lo + "-" + hi + "%";
+    }
 
     /** パックの優先度(低→高)の順番。 */
     static Map<String, Integer> packOrder(ResourceManager rm) {
@@ -91,6 +102,9 @@ final class DefinitionFiles {
             String group = LoadConditions.group(obj);
             if (group != null) {
                 GROUPS.add(group);
+                double v = LoadConditions.intensity(obj);
+                STRENGTH.merge(group, new double[]{v, v},
+                        (x, y) -> new double[]{Math.min(x[0], y[0]), Math.max(x[1], y[1])});
                 if (ClientConfig.disabledGroups.contains(group)) return null;
             }
             return new Loaded(obj, new Options(group, LoadConditions.intensity(obj)), src);

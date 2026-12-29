@@ -193,7 +193,9 @@ public final class DemoScreen extends Screen {
             for (int i = 0; i < groups.size() && i < 24; i++) {
                 final String g = groups.get(i);
                 boolean enabled = !ClientConfig.disabledGroups.contains(g);
-                addRenderableWidget(Button.builder(Component.literal(font.plainSubstrByWidth(g, cellW - 36) + ": " + (enabled ? on : off)),
+                String strength = DefinitionFiles.strength(g);
+                String state = (enabled ? on : off) + (strength.isEmpty() ? "" : " " + strength);
+                addRenderableWidget(Button.builder(Component.literal(font.plainSubstrByWidth(g, cellW - 16 - font.width(state)) + ": " + state),
                         b -> {
                             ClientConfig.setGroupDisabled(g, enabled);       // 切り替えたら、定義を読み直して反映する
                             ResourceStyleLoader.reloadNow();

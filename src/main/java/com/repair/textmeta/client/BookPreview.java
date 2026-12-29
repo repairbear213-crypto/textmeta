@@ -1,6 +1,7 @@
 package com.repair.textmeta.client;
 
 import com.repair.textmeta.api.TextMetaApi;
+import com.repair.textmeta.api.TextMetaParser;
 import com.repair.textmeta.config.ClientConfig;
 import com.repair.textmeta.mixin.BookEditAccessor;
 import net.minecraft.client.Minecraft;
@@ -34,7 +35,7 @@ public final class BookPreview {
         int i = book.textmeta$currentPage();
         if (i < 0 || i >= pages.size()) return null;
         String p = pages.get(i);
-        return p.contains("{{") ? p : null;
+        return TextMetaParser.hasMarkup(p) ? p : null;
     }
 
     static void beforeRender(Screen screen) { rawEditor = page(screen) != null; }

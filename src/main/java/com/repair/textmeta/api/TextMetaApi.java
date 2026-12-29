@@ -51,10 +51,12 @@ public final class TextMetaApi {
     private static volatile Map<String, Function<String, TextMeta>> dynamicStyles = Map.of();
 
     // ---------------------------------------------------------------- ボスバー
-    /** "翻訳キー[bossbar=色]" の形の定義。 */
+    /** "翻訳キー[bossbar=色]" か "翻訳キー[health<割合]" の形の定義。 */
     private static final Pattern BOSS_KEY =
-            Pattern.compile("(.+)\\[bossbar=(pink|blue|red|green|yellow|purple|white)\\]");
-    private record BossPattern(String color, Pattern base, String source, TextMeta meta, int literal) {}
+            
+            Pattern.compile("(.+)\\[(?:bossbar=(pink|blue|red|green|yellow|purple|white)|health<([0-9]{1,3}))\\]");
+    /** color が null なら残り体力の条件(below % 未満)。 */
+    private record BossPattern(@Nullable String color, int below, Pattern base, String source, TextMeta meta, int literal) {}
     private static volatile List<BossPattern> bossPatterns = List.of();
     private static final Map<UUID, TextMeta> BOSS_OVERRIDES = new ConcurrentHashMap<>();
     private static volatile int generation;
@@ -93,14 +95,15 @@ public final class TextMetaApi {
      * ボスバーの名前。API の指定か、色の条件に当てはまる定義があれば、それを適用した新しい Component を返す。
      * どちらも無ければ name をそのまま返す。
      */
-    public static Component bossBarName(Component name, UUID bossBar, String color) {
+    public static Component bossBarName(Component name, UUID bossBar, String color, float health) {
         TextMeta meta = BOSS_OVERRIDES.get(bossBar);
         boolean fromApi = meta != null;
         String key = name.getContents() instanceof TranslatableContents tc ? tc.getKey() : null;
         if (meta == null && key != null) {
-            String full = key + "[bossbar=" + color + "]";
             for (BossPattern p : bossPatterns) {
-                if (!p.color().equals(color) || !p.base().matcher(key).matches()) continue;
+                boolean met = p.color() == null ? health < p.below() : p.color().equals(color);
+                if (!met || !p.base().matcher(key).matches()) continue;
+                String full = key + (p.color() == null ? "[health<" + p.below() + "]" : "[bossbar=" + color + "]");
                 Function<String, TextMeta> dynamic = dynamicStyles.get(p.source());
                 TextMeta found = dynamic == null ? p.meta() : dynamic.apply(full);
                 if (found != null) meta = found;
@@ -201,7 +204,7 @@ public final class TextMetaApi {
         StringBuilder sb = new StringBuilder(plain.length() + 4);
         for (int i = 0; i < plain.length(); i++) {
             char c = plain.charAt(i);
-            if (c == '\\' || c == '{') sb.append('\\');
+            if (c == '\\' || c == '{' || c == '<') sb.append('\\');
             sb.append(c);
         }
         return sb.toString();
@@ -272,7 +275,8 @@ public final class TextMetaApi {
                 int fixed = base.length();
                 if (base.indexOf('*') >= 0 || base.indexOf('?') >= 0) fixed = base.replace("*", "").replace("?", "").length();
                 else fixed = Integer.MAX_VALUE;         // 完全一致を最優先
-                boss.add(new BossPattern(cond.group(2), compileKey(base), k, e.getValue(), fixed));
+                int below = cond.group(3) == null ? 0 : Integer.parseInt(cond.group(3));
+                boss.add(new BossPattern(cond.group(2), below, compileKey(base), k, e.getValue(), fixed));
                 continue;
             }
             if (k.indexOf('*') < 0 && k.indexOf('?') < 0) { exact.put(k, e.getValue()); continue; }
@@ -284,7 +288,10 @@ public final class TextMetaApi {
         pats.sort((a, b) -> Integer.compare(a.literal(), b.literal()));
         keyStyles = Map.copyOf(exact);
         keyPatterns = List.copyOf(pats);
-        boss.sort((x, y) -> Integer.compare(x.literal(), y.literal()));
+        // 後ろほど優先: キーが具体的なもの → 体力の条件は色より後 → 体力の値が小さいもの
+        boss.sort(java.util.Comparator.<BossPattern>comparingInt(BossPattern::literal)
+                .thenComparingInt(p -> p.color() == null ? 1 : 0)
+                .thenComparingInt(p -> -p.below()));
         bossPatterns = List.copyOf(boss);
         generation++;
         boolean adv = false;
@@ -446,7 +453,7 @@ public final class TextMetaApi {
         if (ct instanceof LiteralContents lit) {
             if (DONE.contains(c)) return false;
             String t = lit.text();
-            if (t.contains("{{")) return true;
+            if (TextMetaParser.hasMarkup(t)) return true;
             // 文字の内容で演出を決めるルール(text_rules)。すでに演出の情報を持つ断片は、二重に処理しない
             return !TextRules.isEmpty() && !isOurs(c) && TextRules.matches(t);
         }
@@ -463,7 +470,7 @@ public final class TextMetaApi {
         if (ct instanceof TranslatableContents tc) {
             for (Object a : tc.getArgs()) {
                 if (a instanceof Component ac) { if (containsMarkup(ac, depth + 1)) return true; }
-                else if (a instanceof String s && s.contains("{{")) return true;
+                else if (a instanceof String s && TextMetaParser.hasMarkup(s)) return true;
             }
         }
         for (Component sib : c.getSiblings()) {
@@ -481,7 +488,7 @@ public final class TextMetaApi {
 
         if (ct instanceof LiteralContents lit && own) {
             res = MutableComponent.create(ComponentContents.EMPTY);
-            String src = lit.text().contains("{{") ? lit.text() : TextRules.toMarkup(lit.text());
+            String src = TextMetaParser.hasMarkup(lit.text()) ? lit.text() : TextRules.toMarkup(lit.text());
             res.append(parseCached(src != null ? src : lit.text()));
         } else if (ct instanceof TranslatableContents tc) {
             Object[] args = tc.getArgs();
@@ -493,7 +500,7 @@ public final class TextMetaApi {
                     Component t = sub(ac, depth + 1);
                     changed |= t != ac;
                     na[i] = t;
-                } else if (a instanceof String s && s.contains("{{")) {
+                } else if (a instanceof String s && TextMetaParser.hasMarkup(s)) {
                     na[i] = parseCached(s);
                     changed = true;
                 } else {
@@ -574,10 +581,10 @@ public final class TextMetaApi {
     private static boolean templateHasMarkup(TranslatableContents tc) {
         Language lang = Language.getInstance();
         if (lang != markupLang) { MARKUP_KEYS.clear(); markupLang = lang; }   // 言語/リソース再読み込みで破棄
-        if (tc.getFallback() != null) return template(lang, tc).contains("{{");
+        if (tc.getFallback() != null) return TextMetaParser.hasMarkup(template(lang, tc));
         Boolean b = MARKUP_KEYS.get(tc.getKey());
         if (b == null) {
-            b = template(lang, tc).contains("{{");
+            b = TextMetaParser.hasMarkup(template(lang, tc));
             MARKUP_KEYS.put(tc.getKey(), b);
         }
         return b;
@@ -614,7 +621,7 @@ public final class TextMetaApi {
         }
         // マークアップが無い訳文は解釈を通さない(\ などをそのまま残す)
         String text = sb.toString();
-        return fill(text.contains("{{") ? parseCached(text) : Component.literal(text), comps);
+        return fill(TextMetaParser.hasMarkup(text) ? parseCached(text) : Component.literal(text), comps);
     }
 
     /**
@@ -649,7 +656,7 @@ public final class TextMetaApi {
                 if (a instanceof Component ac) {
                     // 文字だけの引数はルールの対象。名前などの翻訳される引数は、そのキー自身の指定のまま
                     String markup = ac.getContents() instanceof LiteralContents lit && ac.getSiblings().isEmpty()
-                            && !isOurs(ac) && !lit.text().contains("{{") ? TextRules.toMarkup(lit.text(), key) : null;
+                            && !isOurs(ac) && !TextMetaParser.hasMarkup(lit.text()) ? TextRules.toMarkup(lit.text(), key) : null;
                     if (markup == null) out.append((Component) processed[i]);
                     else {
                         MutableComponent wrap = Component.empty().setStyle(ac.getStyle());
@@ -658,7 +665,7 @@ public final class TextMetaApi {
                         out.append(wrap);
                         hit[0] = true;
                     }
-                } else if (a instanceof String s && s.contains("{{")) {
+                } else if (a instanceof String s && TextMetaParser.hasMarkup(s)) {
                     out.append((Component) processed[i]);
                 } else {
                     appendRuled(out, String.valueOf(a), key, keyInsertion, hit);

@@ -24,7 +24,7 @@ public final class SignInputHooks {
 
     private static boolean fitsWithMarkup(Predicate<String> original, String s) {
         if (!ClientConfig.signInput) return false;
-        if (s.length() > MAX_LINE_LENGTH || s.indexOf("{{") < 0) return false;
-        return original.test(TextMetaParser.visibleText(s));
+        if (s.length() > MAX_LINE_LENGTH || (s.indexOf("{{") < 0 && s.indexOf('<') < 0)) return false;
+        return original.test(TextMetaParser.typingText(s));
     }
 }

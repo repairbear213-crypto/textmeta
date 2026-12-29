@@ -48,6 +48,14 @@ public final class ResourceStyleLoader implements ResourceManagerReloadListener 
     private static final Pattern COLOR = Pattern.compile("(?<![A-Za-z_])(color|colour|outline)=([#A-Za-z0-9_]+)");
     private static final Pattern NAME = Pattern.compile("[a-z0-9_./-]{1,48}");
 
+    /** 組み込みの名前付きスタイル。color= で色を変えると、明暗の演出もその色に合わせて変わる。 */
+    private static final Map<String, String> BUILT_IN = Map.of(
+            "metal", "color=#C0C8D0,fx=\"fade(from=none,to=lighter,time=0.5) fade(from=lighter,to=none,time=0.5) wait(time=2.5)\",stagger=0.08",
+            "cloth", "color=#E8D8C0,fx=\"wave(speed=0.4,amp=0.5)\"",
+            "paper", "color=#F0E6C8,fx=\"fade(from=none,to=darker,time=1.5) fade(from=darker,to=none,time=1.5) wait(time=2)\"",
+            "wood", "color=#B08050,fx=\"bob(speed=0.3,amp=0.4)\"",
+            "magic", "color=#C080FF,fx=\"fade(from=none,to=lighter,time=1) fade(from=lighter,to=none,time=1)\",stagger=0.1,fx_add=\"wave(speed=0.6,amp=0.6)\"");
+
     @Override
     public void onResourceManagerReload(ResourceManager rm) {
         DefinitionFiles.beginReload();
@@ -55,6 +63,13 @@ public final class ResourceStyleLoader implements ResourceManagerReloadListener 
 
         Map<String, TextMeta> defs = new HashMap<>();
         Map<String, String> bodies = new HashMap<>();
+        // 素材の型。先に登録するので、リソースパックや他の mod が同じ名前を定義すればそちらが使われる
+        BUILT_IN.forEach((name, body) -> {
+            TextMeta m = TextMetaParser.parseMeta(body);
+            if (m == null) return;
+            defs.put("textmeta:" + name, m);
+            bodies.put("textmeta:" + name, body);
+        });
         Map<String, List<ResourceLocation>> folders = DefinitionFiles.listFolders(rm, STYLES_DIR);
         for (String ns : rm.getNamespaces()) {
             for (DefinitionFiles.Source src : DefinitionFiles.sources(rm, order, new ResourceLocation(ns, STYLES_FILE), folders.get(ns))) {

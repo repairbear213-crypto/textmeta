@@ -146,6 +146,12 @@ public final class GlyphHooks {
      */
     public static void keepIconPlain(GlyphState st, TextMeta[] stack, Style style, int cp) {
         if (!ClientConfig.keepIconsPlain || !isIcon(cp)) return;
+        for (int i = stack.length - 1; i >= 0; i--) {             // 指定ごとの keep_icons=false(内側を優先)
+            String keep = stack[i].extras().get("keep_icons");
+            if (keep == null) continue;
+            if (keep.equals("false")) return;
+            break;
+        }
         st.outline = -1; st.blur = 0f; st.obfuscated = false; st.emphasis = 0;
         st.cp = -1; st.cp2 = -1; st.blend = 1f;
         st.color = -1;

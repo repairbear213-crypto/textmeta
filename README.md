@@ -125,6 +125,7 @@ Style any translatable text with `assets/textmeta/key_styles.json`, or with any 
 - `legacy=ignore` removes `§` codes from the translated text, so the style alone decides the colour.
 - `<effect>.<value>` replaces a value written inside that effect, for example `"@copy:block.minecraft.chest,bob.dir=up"`.
 - A copy with `*` also follows groups, so `"item.minecraft.*_spawn_egg": "@copy:entity.minecraft.*"` works for mobs that only have a group style. To copy a group style directly, use `"@copy:@entity:monster"`.
+- Boss bars: `"<key>[bossbar=<colour>]"` (`pink`, `blue`, `red`, `green`, `yellow`, `purple`, `white`) is used for a boss bar name while the bar has that colour, for example `"entity.minecraft.wither[bossbar=blue]": "color=aqua,fx=wave"`. Otherwise the normal style applies.
 - Groups: `"@enchantment:curse"`, `"@item:#minecraft:swords"` (an item tag; works once you are in a world), `"@entity:monster"` (`monster`, `creature`, `ambient`, `water_creature`, `water_ambient`, `underground_water_creature`, `axolotls`, `misc`) and `"@attribute"` (every attribute name, including those from other mods). An exact key or a wildcard wins; if several groups match, the later one wins.
 - Values after a style name override that style, for example `"wood,speed=2"` (values written inside the style's parentheses stay as they are).
 - Advancements: `"@advancement:task"`, `"@advancement:goal"` and `"@advancement:challenge"` style the titles of every advancement of that type (add `:description` for the descriptions, e.g. `"@advancement:challenge:description"`). An exact key or a wildcard still wins.
@@ -192,6 +193,8 @@ Text inside a component that already has its own insertion (for example entity n
 ```java
 Component c = TextMetaApi.parse("{{漢字}ruby=かんじ}");
 Component t = TextMetaApi.transform(component);
+// client_side only: style one boss bar name (null removes it; cleared when you leave the world or server)
+TextMetaApi.setBossBarStyle(bossBarUuid, "color=red,fx=shake");
 TextEffects.register(new ResourceLocation("mymod", "bounce"), params -> new MyEffect(params),
         new EffectInfo("Bouncing", "speed amp", "mymod:bounce"));
 ```

@@ -13,6 +13,7 @@ import net.minecraft.network.chat.contents.LiteralContents;
 import net.minecraft.network.chat.contents.TranslatableContents;
 
 import javax.annotation.Nullable;
+import java.util.UUID;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -48,6 +49,83 @@ public final class TextMetaApi {
 
     /** 一致したキーごとに中身が変わるワイルドカード定義("@copy:" の * 引き継ぎ)。 */
     private static volatile Map<String, Function<String, TextMeta>> dynamicStyles = Map.of();
+
+    // ---------------------------------------------------------------- ボスバー
+    /** "翻訳キー[bossbar=色]" の形の定義。 */
+    private static final Pattern BOSS_KEY =
+            Pattern.compile("(.+)\\[bossbar=(pink|blue|red|green|yellow|purple|white)\\]");
+    private record BossPattern(String color, Pattern base, String source, TextMeta meta, int literal) {}
+    private static volatile List<BossPattern> bossPatterns = List.of();
+    private static final Map<UUID, TextMeta> BOSS_OVERRIDES = new ConcurrentHashMap<>();
+    private static volatile int generation;
+    private static volatile Thread forcedThread;
+    private static String forcedKey;
+    private static TextMeta forcedMeta;
+
+    /**
+     * client_side 専用。指定した UUID のボスバーの名前に装飾を付ける(条件指定より優先)。
+     * style は key_styles と同じ書き方("color=red,fx=shake" など)。null で解除する。
+     * サーバーから退出すると、すべて解除される。
+     *
+     * @return style を解釈できなければ false
+     */
+    public static boolean setBossBarStyle(UUID bossBar, @Nullable String style) {
+        TextMeta meta = null;
+        if (style != null) {
+            meta = TextMetaParser.parseMeta(style, true);
+            if (meta == null) return false;
+        }
+        if (meta == null) BOSS_OVERRIDES.remove(bossBar);
+        else BOSS_OVERRIDES.put(bossBar, meta);
+        generation++;
+        return true;
+    }
+
+    public static void clearBossBarStyles() {
+        BOSS_OVERRIDES.clear();
+        generation++;
+    }
+
+    /** 定義や API の指定が変わるたびに増える(組み立て直しの判定用)。 */
+    public static int styleGeneration() { return generation; }
+
+    /**
+     * ボスバーの名前。API の指定か、色の条件に当てはまる定義があれば、それを適用した新しい Component を返す。
+     * どちらも無ければ name をそのまま返す。
+     */
+    public static Component bossBarName(Component name, UUID bossBar, String color) {
+        TextMeta meta = BOSS_OVERRIDES.get(bossBar);
+        boolean fromApi = meta != null;
+        String key = name.getContents() instanceof TranslatableContents tc ? tc.getKey() : null;
+        if (meta == null && key != null) {
+            String full = key + "[bossbar=" + color + "]";
+            for (BossPattern p : bossPatterns) {
+                if (!p.color().equals(color) || !p.base().matcher(key).matches()) continue;
+                Function<String, TextMeta> dynamic = dynamicStyles.get(p.source());
+                TextMeta found = dynamic == null ? p.meta() : dynamic.apply(full);
+                if (found != null) meta = found;
+            }
+        }
+        if (meta == null) return name;
+        if (key != null) {
+            forcedKey = key;
+            forcedMeta = meta;
+            forcedThread = Thread.currentThread();
+            try {
+                return transform(name);
+            } finally {
+                forcedThread = null;
+                forcedKey = null;
+                forcedMeta = null;
+            }
+        }
+        if (!fromApi) return name;
+        // 翻訳キーの無い名前は、外側に装飾を載せる
+        MutableComponent out = Component.empty().setStyle(meta.toStyle());
+        out.append(transform(name));
+        DONE.add(out);
+        return out;
+    }
 
     /** タグの更新で、分類に従うワイルドカード定義の結果が変わることがある。 */
     public static void invalidateKeyCache() { KEY_CACHE.clear(); }
@@ -185,8 +263,18 @@ public final class TextMetaApi {
         keyExclusions = List.copyOf(ex);
         Map<String, TextMeta> exact = new java.util.HashMap<>();
         List<KeyPattern> pats = new ArrayList<>();
+        List<BossPattern> boss = new ArrayList<>();
         for (Map.Entry<String, TextMeta> e : map.entrySet()) {
             String k = e.getKey();
+            Matcher cond = BOSS_KEY.matcher(k);
+            if (cond.matches()) {                       // 条件付きの定義は、通常の指定とは別に持つ
+                String base = cond.group(1);
+                int fixed = base.length();
+                if (base.indexOf('*') >= 0 || base.indexOf('?') >= 0) fixed = base.replace("*", "").replace("?", "").length();
+                else fixed = Integer.MAX_VALUE;         // 完全一致を最優先
+                boss.add(new BossPattern(cond.group(2), compileKey(base), k, e.getValue(), fixed));
+                continue;
+            }
             if (k.indexOf('*') < 0 && k.indexOf('?') < 0) { exact.put(k, e.getValue()); continue; }
             int literal = 0;
             for (int i = 0; i < k.length(); i++) if (k.charAt(i) != '*' && k.charAt(i) != '?') literal++;
@@ -196,6 +284,9 @@ public final class TextMetaApi {
         pats.sort((a, b) -> Integer.compare(a.literal(), b.literal()));
         keyStyles = Map.copyOf(exact);
         keyPatterns = List.copyOf(pats);
+        boss.sort((x, y) -> Integer.compare(x.literal(), y.literal()));
+        bossPatterns = List.copyOf(boss);
+        generation++;
         boolean adv = false;
         for (String k : exact.keySet()) if (k.startsWith("@advancement:")) { adv = true; break; }
         advancementStyles = adv;
@@ -228,6 +319,8 @@ public final class TextMetaApi {
     /** 翻訳キーに掛かる定義。完全一致、なければワイルドカード。無ければ null。 */
     @Nullable
     private static TextMeta keyStyle(String key) {
+        // ボスバー名の組み立て中だけ、そのキーの定義を差し替える(他のスレッドには影響しない)
+        if (forcedThread == Thread.currentThread() && key.equals(forcedKey)) return forcedMeta;
         TextMeta m = keyStyles.get(key);
         if (m != null) return m;
         List<KeyPattern> pats = keyPatterns;

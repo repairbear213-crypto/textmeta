@@ -111,6 +111,17 @@ public final class ClientForgeEvents {
         TextMetaApi.invalidateKeyCache();
     }
 
+    /** ボスバー名の差し替え用に、これから描くバーを覚える。 */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onBossBar(net.minecraftforge.client.event.CustomizeGuiOverlayEvent.BossEventProgress e) {
+        BossBarNames.begin(e.getBossEvent());
+    }
+
+    @SubscribeEvent
+    public static void onLoggingOut(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) {
+        com.repair.textmeta.api.TextMetaApi.clearBossBarStyles();
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onTooltipKeyInfo(ItemTooltipEvent e) { KeyInfo.appendTo(e.getItemStack(), e.getToolTip()); }
 

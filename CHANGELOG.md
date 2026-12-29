@@ -2,6 +2,10 @@
 
 Versioning: bug fixes +0.0.1, new features +0.1.
 
+## 0.15.5
+- Added: boss bar names can change style with the bar colour, for example `"entity.minecraft.wither[bossbar=blue]"`.
+- Added: an API for other mods to style the name of a specific boss bar.
+
 ## 0.15.4
 - Added: `scope=all` to also style text added after a name, and `legacy=ignore` to replace `§` colour codes with your own style.
 - Added: `/textmetakeyinfo tree` shows how a name is put together.

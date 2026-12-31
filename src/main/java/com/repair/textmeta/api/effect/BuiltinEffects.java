@@ -328,24 +328,24 @@ final class BuiltinEffects {
     private static final class OutlineFx implements TextEffect {
         private final int from, to; private final float width;
         OutlineFx(EffectParams p) {
-            from = p.color("from", -1); to = p.color("to", -1);
+            from = Fade.code(p, "from"); to = Fade.code(p, "to");
             width = p.has("width") ? Mth.clamp(p.num("width", GlyphState.DEFAULT_OUTLINE_WIDTH), 0.1f, 2f) : -1f;
         }
         @Override public double defaultDuration() { return 1.0; }
         @Override public void apply(GlyphState o, int g, double t, double d) {
             float pr = Easing.smooth((float) (d > 0 ? t / d : 1.0));
             if (width > 0f) o.outlineWidth = width;
-            if (from >= 0 && to >= 0) {
-                o.outline = Fade.lerp(from, to, pr);
-            } else if (to >= 0) {
-                o.outline = to; o.outlineAlpha *= pr;
-            } else if (from >= 0) {
-                o.outline = from; o.outlineAlpha *= 1f - pr;
+            if (from != -1 && to != -1) {
+                o.outline = Fade.lerp(Fade.resolve(from, o.baseColor), Fade.resolve(to, o.baseColor), pr);
+            } else if (to != -1) {
+                o.outline = Fade.resolve(to, o.baseColor); o.outlineAlpha *= pr;
+            } else if (from != -1) {
+                o.outline = Fade.resolve(from, o.baseColor); o.outlineAlpha *= 1f - pr;
             }
         }
         @Override public void applyEnd(GlyphState o, int g, double d) {
-            if (to >= 0) o.outline = to;
-            else if (from >= 0) o.outline = -1;
+            if (to != -1) o.outline = Fade.resolve(to, o.baseColor);
+            else if (from != -1) o.outline = -1;
         }
     }
 

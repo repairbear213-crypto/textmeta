@@ -7,7 +7,6 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -32,7 +31,8 @@ public final class TextRules {
     private static final int MAX_TEXT = 512, MAX_SEGMENTS = 64;
     private static volatile List<Rule> rules = List.of();        // 条件なし
     private static volatile List<Rule> keyRules = List.of();     // 翻訳キーの条件あり
-    private static final Map<String, List<Rule>> BY_KEY = new ConcurrentHashMap<>();
+    private static final Map<String, List<Rule>> BY_KEY =
+            CacheBuilder.newBuilder().maximumSize(8192).<String, List<Rule>>build().asMap();
     private static final Cache<String, Object> KEY_TEXT_CACHE = CacheBuilder.newBuilder().maximumSize(4096).build();
     private static final Cache<String, Object> CACHE = CacheBuilder.newBuilder().maximumSize(4096).build();
     private static final Object NONE = new Object();
@@ -50,6 +50,7 @@ public final class TextRules {
     public static void invalidateKeys() {
         BY_KEY.clear();
         KEY_TEXT_CACHE.invalidateAll();
+        TextMetaApi.invalidateResults();
     }
 
     /** この翻訳キーを条件にしたルールがあるか。 */
@@ -59,7 +60,6 @@ public final class TextRules {
         List<Rule> found = BY_KEY.get(key);
         if (found == null) {
             found = keyRules.stream().filter(r -> r.keys().test(key)).toList();
-            if (BY_KEY.size() > 8192) BY_KEY.clear();
             BY_KEY.put(key, found);
         }
         return found;

@@ -1,5 +1,6 @@
 package com.repair.textmeta.api;
 
+import com.google.common.cache.CacheBuilder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
@@ -14,7 +15,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -27,7 +27,8 @@ public final class CategoryStyles {
     private record Selector(String source, Predicate<String> test) {}
 
     private static volatile List<Selector> selectors = List.of();
-    private static final Map<String, String> CACHE = new ConcurrentHashMap<>();   // 該当なしは ""
+    private static final Map<String, String> CACHE =                              // 該当なしは ""
+            CacheBuilder.newBuilder().maximumSize(8192).<String, String>build().asMap();
 
     private CategoryStyles() {}
 
@@ -64,7 +65,6 @@ public final class CategoryStyles {
         if (found == null) {
             found = "";
             for (Selector s : list) if (s.test().test(key)) found = s.source();
-            if (CACHE.size() > 8192) CACHE.clear();
             CACHE.put(key, found);
         }
         return found.isEmpty() ? null : found;

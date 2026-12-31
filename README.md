@@ -95,7 +95,7 @@ Notes:
 - `swap` shows the new text in the same slots as the original, so keep the length similar. `,` `(` `)` `=` cannot be used in the text.
 - `shuffle` works on up to 64 characters per group.
 - `smooth=0.4` on `shuffle` / `swap` cross-fades the change instead of switching instantly.
-- `from` / `to` of `fade` and `tint` also accept `lighter` and `darker`, based on the text colour.
+- `from` / `to` of `fade`, `tint` and `outline` also accept `lighter` and `darker`, based on the text colour.
 - `amp` of `shake`, `bob` and `wave` is measured in GUI pixels (1 is one pixel of the normal font).
 - When effects of the same kind overlap (with `+` or nested markup), movement adds up, scale multiplies, and for colour the inner or later one wins.
 - Each `fx_add` loops on its own length. To keep them in step, give them the same total length (pad with `wait`) and avoid random `cooldown` ranges.
@@ -122,6 +122,8 @@ Define a long style once in a resource pack and use it by a short name. This is 
 Values written next to `metadata_key` take priority over the definition. Open `/textmetademo` and use the **Styles** tab to see loaded styles.
 
 Built-in styles for materials: `metal`, `cloth`, `paper`, `wood` and `magic`. Use them as `style=metal`, or just `metal` in key styles, and change the colour with `"metal,#FFD700"`. A style with the same name in a resource pack replaces the built-in one.
+
+To base a style on another one, write its name first: `"dark_wood": "wood,#5C3A1E"`.
 
 ### Translating effect names
 
@@ -248,7 +250,7 @@ Requires JDK 17.
 
 ## Config (`config/textmeta-client.toml`)
 
-`animations`, `effectIntensity` (0 to 1; lower = subtler movement), `effectLocations.*` (`world`, `chat`, `tooltip`, `bossBar`, `title`, `actionBar`, `itemName`, `scoreboard`, `screen`, `jade`, `book`: play effects only where you want), `disabledGroups` (names from `"_group"`; all of these can also be switched in the **Settings** tab of `/textmetademo`), `keepIconsPlain` (keeps icon glyphs, such as the hunger icons of icon resource packs, free of colour, outline and character-swap effects; on by default), `rubyScale`, `bookPreview`, `markup.chat`, `markup.tooltip`, `markup.render`, `markup.tooltipRubySpacer`, `markup.signInput`
+`animations`, `effectIntensity` (0 to 1; lower = subtler movement), `effectLocations.*` (`world`, `chat`, `tooltip`, `bossBar`, `title`, `actionBar`, `itemName`, `scoreboard`, `screen`, `jade`, `book`: play effects only where you want), `disabledGroups` (names from `"_group"`; all of these can also be switched in the **Settings** tab of `/textmetademo`), `keepIconsPlain` (keeps icon glyphs, such as the hunger icons of icon resource packs, free of colour, outline and character-swap effects; on by default), `rubyScale`, `bookPreview`, `lightweight` (less drawing for outlines), `debugLog`, `markup.chat`, `markup.tooltip`, `markup.render`, `markup.tooltipRubySpacer`, `markup.signInput`
 
 ## License
 

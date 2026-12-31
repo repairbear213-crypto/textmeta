@@ -65,7 +65,7 @@ public final class ModernUiCompat {
     @Nullable
     public static FormattedCharSequence resolve(Component text) {
         if (LayeredTextRenderer.isBusy() || !active()) return null;
-        Component c = ClientConfig.markupRender ? TextMetaApi.transform(text) : text;
+        Component c = ClientConfig.markupRender ? TextMetaApi.transformForRender(text) : text;
         FormattedCharSequence seq = c.getVisualOrderText();
         return hasLayers(seq) ? seq : null;
     }

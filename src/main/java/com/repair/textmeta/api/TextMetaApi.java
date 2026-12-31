@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -34,14 +35,16 @@ public final class TextMetaApi {
     private static final Cache<String, Component> PARSE_CACHE = CacheBuilder.newBuilder().maximumSize(256).build();
     /** 変換済み(=二重解釈しない)ノード。弱参照・同一性比較。 */
     private static final Set<Component> DONE = Collections.newSetFromMap(new MapMaker().weakKeys().makeMap());
-    private static final Map<String, Boolean> MARKUP_KEYS = new ConcurrentHashMap<>();
+    private static final Map<String, Boolean> MARKUP_KEYS =
+            CacheBuilder.newBuilder().maximumSize(8192).<String, Boolean>build().asMap();   // 上限を超えたら使っていないものから捨てる
     private static volatile Language markupLang;
     private static volatile Map<String, TextMeta> keyStyles = Map.of();
     private static volatile List<KeyPattern> keyPatterns = List.of();
     /** "@advancement:..." の定義(実績の種類ごとの一括指定)があるか。無ければ実績の判定を省く。 */
     private static volatile boolean advancementStyles;
     /** ワイルドカードの照合結果の記憶(翻訳キー → TextMeta / NONE)。定義の再読み込みで破棄。 */
-    private static final Map<String, Object> KEY_CACHE = new ConcurrentHashMap<>();
+    private static final Map<String, Object> KEY_CACHE =
+            CacheBuilder.newBuilder().maximumSize(8192).<String, Object>build().asMap();   // 上限を超えたら使っていないものから捨てる
     private static final Object NONE = new Object();
 
     /** "item.minecraft.netherite_*" のようなワイルドカードの翻訳キー定義。* は任意の文字列、? は任意の1文字。 */
@@ -131,7 +134,10 @@ public final class TextMetaApi {
     }
 
     /** タグの更新で、分類に従うワイルドカード定義の結果が変わることがある。 */
-    public static void invalidateKeyCache() { KEY_CACHE.clear(); }
+    public static void invalidateKeyCache() {
+        KEY_CACHE.clear();
+        invalidateResults();
+    }
 
     /** ワイルドカード定義 p をキーに適用するときのメタデータ。適用できなければ null。 */
     @Nullable
@@ -212,6 +218,8 @@ public final class TextMetaApi {
 
     /** 定義(リソース)が変わったときに、解釈結果のキャッシュを破棄する。 */
     public static void clearCaches() {
+        invalidateResults();
+        LOGGED.clear();
         PARSE_CACHE.invalidateAll();
         MARKUP_KEYS.clear();
     }
@@ -294,6 +302,8 @@ public final class TextMetaApi {
                 .thenComparingInt(p -> -p.below()));
         bossPatterns = List.copyOf(boss);
         generation++;
+        invalidateResults();
+        LOGGED.clear();
         boolean adv = false;
         for (String k : exact.keySet()) if (k.startsWith("@advancement:")) { adv = true; break; }
         advancementStyles = adv;
@@ -325,7 +335,21 @@ public final class TextMetaApi {
 
     /** 翻訳キーに掛かる定義。完全一致、なければワイルドカード。無ければ null。 */
     @Nullable
+    /** デバッグ用のログを出すか(ClientConfig の debugLog)。 */
+    public static volatile boolean debugLog;
+    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
+    private static final Set<String> LOGGED = Collections.newSetFromMap(
+            CacheBuilder.newBuilder().maximumSize(8192).<String, Boolean>build().asMap());
+
     private static TextMeta keyStyle(String key) {
+        TextMeta m = findKeyStyle(key);
+        if (debugLog && m != null && LOGGED.add(key)) {
+            LOGGER.info("[textmeta] key '{}' uses the style of '{}'", key, matchedDefinition(key));
+        }
+        return m;
+    }
+
+    private static TextMeta findKeyStyle(String key) {
         // ボスバー名の組み立て中だけ、そのキーの定義を差し替える(他のスレッドには影響しない)
         if (forcedThread == Thread.currentThread() && key.equals(forcedKey)) return forcedMeta;
         TextMeta m = keyStyles.get(key);
@@ -342,7 +366,6 @@ public final class TextMetaApi {
                     TextMeta pm = patternMeta(p, key);
                     if (pm != null) found = pm;
                 }
-                if (KEY_CACHE.size() > 8192) KEY_CACHE.clear();
                 KEY_CACHE.put(key, found == null ? NONE : found);
                 if (found != null) return found;
             }
@@ -375,6 +398,35 @@ public final class TextMetaApi {
      */
     public static Component transform(Component c) {
         return sub(c, 0);
+    }
+
+    /** 組み立てた結果。元の内容(hash)、定義の世代、言語が同じ間だけ使い回す。 */
+    private record Result(int hash, int generation, Language language, Component value) {}
+
+    private static final ConcurrentMap<Component, Result> RESULTS = new MapMaker().weakKeys().makeMap();
+    private static volatile int resultGeneration;
+
+    /** 定義やタグが変わったら、組み立て直す。 */
+    static void invalidateResults() {
+        resultGeneration++;
+        RESULTS.clear();
+    }
+
+    /**
+     * 描画と幅の計算に使う {@link #transform}。毎回組み直さず結果を使い回す。
+     * 返した Component は共有されるので、呼び出し側で書き換えないこと。
+     */
+    public static Component transformForRender(Component c) {
+        // ボスバー名の組み立て中と、後から情報が届く実績の分類指定は、記憶しない
+        if (forcedThread == Thread.currentThread() || advancementStyles) return transform(c);
+        int hash = c.hashCode();
+        int generation = resultGeneration;
+        Language language = Language.getInstance();
+        Result r = RESULTS.get(c);
+        if (r != null && r.hash() == hash && r.generation() == generation && r.language() == language) return r.value();
+        Component out = transform(c);
+        if (out != c) RESULTS.put(c, new Result(hash, generation, language, out));
+        return out;
     }
 
     private static final Pattern COLOR_CODE = Pattern.compile("(?i)\u00a7[0-9A-F]");

@@ -14,6 +14,8 @@ public final class ClientConfig {
     private static final ForgeConfigSpec.BooleanValue SIGN_INPUT;
     private static final ForgeConfigSpec.BooleanValue KEEP_ICONS_PLAIN;
     private static final ForgeConfigSpec.BooleanValue BOOK_PREVIEW;
+    private static final ForgeConfigSpec.BooleanValue LIGHTWEIGHT;
+    private static final ForgeConfigSpec.BooleanValue DEBUG_LOG;
     private static final ForgeConfigSpec.DoubleValue RUBY_SCALE;
     private static final ForgeConfigSpec.DoubleValue EFFECT_INTENSITY;
     private static final ForgeConfigSpec.BooleanValue[] LOCATIONS = new ForgeConfigSpec.BooleanValue[TextContext.COUNT];
@@ -29,6 +31,8 @@ public final class ClientConfig {
     public static volatile boolean keepIconsPlain = true;
     public static volatile float rubyScale = 0.7f;
     public static volatile boolean bookPreview = true;
+    public static volatile boolean lightweight = false;
+    public static volatile boolean debugLog = false;
     /** 演出の動きの強さ(0〜1)。1 で指定どおり、小さいほど控えめ。 */
     public static volatile float effectIntensity = 1f;
     /** 表示場所(TextContext の定数)ごとに演出を再生するか。 */
@@ -40,37 +44,53 @@ public final class ClientConfig {
         java.util.Arrays.fill(effectLocations, true);      // 設定を読み込むまでの既定値
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
         ANIMATIONS = b.comment("Enable animated text effects. Disable for accessibility/performance (size/ruby still apply).")
+                .translation("textmeta.config.animations")
                 .define("animations", true);
         RUBY_SCALE = b.comment("Default ruby (furigana) size relative to the base text. Per text: ruby_size=0.8")
+                .translation("textmeta.config.rubyScale")
                 .defineInRange("rubyScale", 0.7D, 0.25D, 1.0D);
         EFFECT_INTENSITY = b.comment("How strongly effects move: 1.0 = as written, 0.5 = subtle, 0 = no movement (colours and text changes still play).",
                         "Scales position, rotation, size, flip, fade and shatter. Use 'animations = false' to turn every effect off.")
+                .translation("textmeta.config.effectIntensity")
                 .defineInRange("effectIntensity", 1.0D, 0.0D, 1.0D);
         b.comment("Where effects are played. Turn a place off to show its text without animation (colours, size and ruby still apply).",
                 "world = signs and name tags, screen = other menus and HUD parts, itemName = the name above the hotbar")
-                .push("effectLocations");
+                .translation("textmeta.config.effectLocations").push("effectLocations");
         for (int i = 0; i < TextContext.COUNT; i++) {
-            LOCATIONS[i] = b.define(TextContext.NAMES[i], true);
+            LOCATIONS[i] = b.translation("textmeta.config.effectLocations." + TextContext.NAMES[i])
+                    .define(TextContext.NAMES[i], true);
         }
         b.pop();
         DISABLED_GROUPS = b.comment("Definition files that declare \"_group\": \"name\" can be switched off by listing the name here, e.g. [\"my_addon\"].",
                         "Applied on the next resource reload (F3+T) or from the settings tab of /textmetademo.")
+                .translation("textmeta.config.disabledGroups")
                 .defineListAllowEmpty("disabledGroups", java.util.List.of(), o -> o instanceof String);
         KEEP_ICONS_PLAIN = b.comment("Keep icon glyphs (private use characters, such as the hunger icons of icon resource packs) free of colour, outline and character-swap effects.",
                         "Movement, size and fade still apply to them.")
+                .translation("textmeta.config.keepIconsPlain")
                 .define("keepIconsPlain", true);
         BOOK_PREVIEW = b.comment("Show a styled preview next to the book while editing a page that contains markup.")
+                .translation("textmeta.config.bookPreview")
                 .define("bookPreview", true);
-        b.push("markup");
+        LIGHTWEIGHT = b.comment("Draw outlines and ink bleed with fewer passes (4 directions). Corners look slightly cut and thin text may show gaps.")
+                .translation("textmeta.config.lightweight").define("lightweight", false);
+        DEBUG_LOG = b.comment("Write extra information to the log: loaded files, which style a key uses, unknown keys.")
+                .translation("textmeta.config.debugLog").define("debugLog", false);
+        b.translation("textmeta.config.markup").push("markup");
         MARKUP_CHAT = b.comment("Parse {{text}key=value} markup in received chat messages.")
+                .translation("textmeta.config.chat")
                 .define("chat", true);
         MARKUP_TOOLTIP = b.comment("Parse markup in item tooltip lines.")
+                .translation("textmeta.config.tooltip")
                 .define("tooltip", true);
         MARKUP_RENDER = b.comment("Parse markup (and translation templates / key_styles.json) at render time: hotbar item name, boss bar, title, action bar, signs, etc.")
+                .translation("textmeta.config.render")
                 .define("render", true);
         RUBY_SPACER = b.comment("Insert a blank line above tooltip lines that contain ruby so the ruby does not overlap the previous line.")
+                .translation("textmeta.config.tooltipRubySpacer")
                 .define("tooltipRubySpacer", true);
         SIGN_INPUT = b.comment("Sign editing: judge the 90px line limit by the visible text instead of the raw markup, so markup can be typed/pasted.")
+                .translation("textmeta.config.signInput")
                 .define("signInput", true);
         b.pop();
         SPEC = b.build();
@@ -88,6 +108,9 @@ public final class ClientConfig {
         signInput = SIGN_INPUT.get();
         keepIconsPlain = KEEP_ICONS_PLAIN.get();
         bookPreview = BOOK_PREVIEW.get();
+        lightweight = LIGHTWEIGHT.get();
+        debugLog = DEBUG_LOG.get();
+        com.repair.textmeta.api.TextMetaApi.debugLog = debugLog;
         effectIntensity = EFFECT_INTENSITY.get().floatValue();
         for (int i = 0; i < TextContext.COUNT; i++) effectLocations[i] = LOCATIONS[i].get();
         disabledGroups = java.util.Set.copyOf(DISABLED_GROUPS.get());

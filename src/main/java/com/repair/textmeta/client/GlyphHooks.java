@@ -38,6 +38,8 @@ public final class GlyphHooks {
     private static final GlyphState STATE = new GlyphState();
     /** 縁取り・にじみ用: 周囲8方向。 */
     private static final float[][] RING = {{-1f, 0f}, {1f, 0f}, {0f, -1f}, {0f, 1f}, {-1f, -1f}, {1f, -1f}, {-1f, 1f}, {1f, 1f}};
+    /** 軽量設定で使う4方向。 */
+    private static final float[][] CROSS = {{-1f, 0f}, {1f, 0f}, {0f, -1f}, {0f, 1f}};
     /** RING の間の8点(半分の長さで指定)。合わせて、正方形の辺上の16方向になる。 */
     private static final float[][] BETWEEN = {{-2f, -1f}, {-2f, 1f}, {2f, -1f}, {2f, 1f}, {-1f, -2f}, {1f, -2f}, {-1f, 2f}, {1f, 2f}};
     /** 上付き/下付き文字の大きさと、基準線からのずらし量(px)。 */
@@ -49,7 +51,7 @@ public final class GlyphHooks {
 
     /** Component の描画/幅計算/折り返しの入口で呼ばれる。マークアップを含む場合のみ変換後の Component を返す。 */
     public static FormattedText markup(FormattedText t) {
-        if (ClientConfig.markupRender && !BookPreview.rawEditor && t instanceof Component c) return TextMetaApi.transform(c);
+        if (ClientConfig.markupRender && !BookPreview.rawEditor && t instanceof Component c) return TextMetaApi.transformForRender(c);
         return t;
     }
 
@@ -282,7 +284,7 @@ public final class GlyphHooks {
             float pa = a * (0.10f + 0.16f * b);
             if (pa >= MIN_ALPHA) {
                 int argb = (alphaByte(pa) << 24) | (mainRgb & 0xFFFFFF);
-                for (float[] o : RING) pen.textmeta$stamp(o[0] * r, o[1] * r, argb);
+                for (float[] o : ClientConfig.lightweight ? CROSS : RING) pen.textmeta$stamp(o[0] * r, o[1] * r, argb);
             }
         }
         if (st.outline >= 0) {
@@ -290,9 +292,9 @@ public final class GlyphHooks {
             if (oa >= MIN_ALPHA) {
                 int argb = (alphaByte(oa) << 24) | (st.outline & 0xFFFFFF);
                 float w = snapToDevicePixels(st.outlineWidth, pose);
-                for (float[] o : RING) pen.textmeta$stamp(o[0] * w, o[1] * w, argb);
+                for (float[] o : ClientConfig.lightweight ? CROSS : RING) pen.textmeta$stamp(o[0] * w, o[1] * w, argb);
                 // 細い線では中間の位置も描いて、写しの隙間を埋める(太さが 0.5 以下なら隙間は目立たないので省く)
-                if (thin && w > 0.5f) {
+                if (thin && w > 0.5f && !ClientConfig.lightweight) {
                     float h = w * 0.5f;
                     for (float[] o : BETWEEN) pen.textmeta$stamp(o[0] * h, o[1] * h, argb);
                 }

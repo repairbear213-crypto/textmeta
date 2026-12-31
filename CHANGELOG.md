@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.8
+- Added: `outline` accepts `lighter` and `darker`.
+- Added: named styles can be based on another style.
+- Added: `lightweight` and `debugLog` settings, and translated setting names.
+- Added: the log warns about keys that do not exist.
+- Improved: less work when showing styled text.
+
 ## 0.15.7
 - Added: a tag style syntax, `<color=aqua>text</>`.
 - Added: style some characters of a text with ranges, such as `[1-3].fx=wave`.

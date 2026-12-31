@@ -101,6 +101,7 @@ final class DefinitionFiles {
             if (!LoadConditions.passes(obj)) return null;
             String group = LoadConditions.group(obj);
             if (group != null) {
+                if (com.repair.textmeta.config.ClientConfig.debugLog) LOGGER.info("[textmeta] reading {}", src.file());
                 GROUPS.add(group);
                 double v = LoadConditions.intensity(obj);
                 STRENGTH.merge(group, new double[]{v, v},

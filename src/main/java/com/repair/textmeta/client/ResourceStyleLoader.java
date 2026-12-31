@@ -9,6 +9,7 @@ import com.repair.textmeta.api.TextMeta;
 import com.repair.textmeta.api.TextMetaApi;
 import com.repair.textmeta.api.TextMetaParser;
 import com.repair.textmeta.api.effect.Timeline;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -22,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -64,12 +66,8 @@ public final class ResourceStyleLoader implements ResourceManagerReloadListener 
         Map<String, TextMeta> defs = new HashMap<>();
         Map<String, String> bodies = new HashMap<>();
         // 素材の型。先に登録するので、リソースパックや他の mod が同じ名前を定義すればそちらが使われる
-        BUILT_IN.forEach((name, body) -> {
-            TextMeta m = TextMetaParser.parseMeta(body);
-            if (m == null) return;
-            defs.put("textmeta:" + name, m);
-            bodies.put("textmeta:" + name, body);
-        });
+        Map<String, KeyCopies.Def> raw = new LinkedHashMap<>();
+        BUILT_IN.forEach((name, body) -> raw.put("textmeta:" + name, new KeyCopies.Def(body, 1.0)));
         Map<String, List<ResourceLocation>> folders = DefinitionFiles.listFolders(rm, STYLES_DIR);
         for (String ns : rm.getNamespaces()) {
             for (DefinitionFiles.Source src : DefinitionFiles.sources(rm, order, new ResourceLocation(ns, STYLES_FILE), folders.get(ns))) {
@@ -81,14 +79,27 @@ public final class ResourceStyleLoader implements ResourceManagerReloadListener 
                         return;
                     }
                     String key = ns + ":" + name;
-                    TextMeta m = TextMetaParser.parseMeta(body);    // 定義どうしの参照は解決しない(循環防止)
-                    if (m == null) { defs.remove(key); bodies.remove(key); return; }
-                    warnIfEffectInvalid(key, body, m);
-                    defs.put(key, scale(m, f.options().intensity()));
-                    bodies.put(key, body);
+                    String own = body;
+                    // 同じ名前を元にする指定("metal": "metal,#FFD700")は、それまでの定義を引き継ぐ
+                    KeyCopies.Def previous = raw.get(key);
+                    if (previous != null && key.equals(parentStyle(body, ns, raw))) own = join(previous.body(), body);
+                    raw.put(key, new KeyCopies.Def(own, f.options().intensity()));
                 });
             }
         }
+        // 継承はすべてのファイルを読んでから解決する(定義の順番やファイルを問わない)
+        raw.forEach((key, def) -> {
+            String body = inheritStyle(key, raw, 0);
+            if (body == null) {
+                LOGGER.warn("[textmeta] style '{}': styles that refer to each other are ignored", key);
+                return;
+            }
+            TextMeta m = TextMetaParser.parseMeta(body);
+            if (m == null) return;
+            warnIfEffectInvalid(key, body, m);
+            defs.put(key, scale(m, def.intensity()));
+            bodies.put(key, body);
+        });
         StyleRegistry.set(defs, bodies);
 
         Map<String, KeyCopies.Def> keyDefs = new LinkedHashMap<>();    // 定義順を保つ(ワイルドカードの優先順位に使う)
@@ -134,8 +145,43 @@ public final class ResourceStyleLoader implements ResourceManagerReloadListener 
             keyBodies.put(key, def.body());
         });
         TextMetaApi.setKeyStyles(keyStyles, exclusions, dynamic);
+        // 言語データがそろってから、存在しないキー名を調べる
+        Set<String> written = Set.copyOf(keyDefs.keySet());
+        Minecraft.getInstance().tell(() -> UnknownKeys.check(written));
         StyleRegistry.setKeyBodies(keyBodies);
         LOGGER.info("[textmeta] loaded {} named style(s) and {} translation key style(s) ({} exclusion(s))", defs.size(), keyStyles.size(), exclusions.size());
+    }
+
+    private static final Set<String> FLAGS = Set.of("bold", "italic", "underline", "underlined", "strike",
+            "strikethrough", "obfuscated", "once", "sup", "sub", "force_color");
+
+    /** 定義の先頭が別のスタイル名なら、その名前。 */
+    @Nullable
+    private static String parentStyle(String body, String ns, Map<String, KeyCopies.Def> raw) {
+        int comma = body.indexOf(',');
+        String first = (comma < 0 ? body : body.substring(0, comma)).trim();
+        if (first.startsWith("style=")) first = first.substring("style=".length()).trim();
+        if (first.indexOf('=') >= 0 || FLAGS.contains(first) || !first.matches("[a-z0-9_.:]+")) return null;
+        if (first.contains(":")) return raw.containsKey(first) ? first : null;
+        if (raw.containsKey(ns + ":" + first)) return ns + ":" + first;
+        return raw.containsKey("textmeta:" + first) ? "textmeta:" + first : null;
+    }
+
+    /** 元の定義の後ろに、先頭の名前を除いた指定を足す。 */
+    private static String join(String parent, String child) {
+        int comma = child.indexOf(',');
+        return comma < 0 ? parent : parent + "," + child.substring(comma + 1);
+    }
+
+    /** 継承をたどって展開した記述。循環していれば null。 */
+    @Nullable
+    private static String inheritStyle(String key, Map<String, KeyCopies.Def> raw, int depth) {
+        String body = raw.get(key).body();
+        String parent = parentStyle(body, key.substring(0, key.indexOf(':')), raw);
+        if (parent == null || parent.equals(key)) return body;
+        if (depth >= 8) return null;
+        String expanded = inheritStyle(parent, raw, depth + 1);
+        return expanded == null ? null : join(expanded, body);
     }
 
     /** 展開済みの記述からメタデータを作る。名前付きスタイルの参照も解決する。 */

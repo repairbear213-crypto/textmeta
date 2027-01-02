@@ -1,6 +1,6 @@
 # TextMeta
 
-A mod for Minecraft Forge 1.20.1 that lets you style text character by character: color, size, font, ruby (furigana) and animated effects. It works anywhere Minecraft shows text, such as chat, signs, tooltips, item names, boss bars, titles and the action bar.
+A mod for Minecraft Forge 1.20.1 and NeoForge 1.21.1 that lets you style text character by character: color, size, font, ruby (furigana) and animated effects. It works anywhere Minecraft shows text, such as chat, signs, tooltips, item names, boss bars, titles and the action bar.
 
 - mod ID: `textmeta` / License: MIT / Author: repairbear
 - Works on client_side only or server_side only. The server_side only adds the `/textmeta` commands. No other mod is required.

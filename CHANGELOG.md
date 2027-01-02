@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.15.8
+- Added: NeoForge 1.21.1 version.
+- Changed: file names are now `textmeta-<version>-<minecraft>-<loader>.jar`.
 - Added: `outline` accepts `lighter` and `darker`.
 - Added: named styles can be based on another style.
 - Added: `lightweight` and `debugLog` settings, and translated setting names.

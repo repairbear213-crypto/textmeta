@@ -6,7 +6,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -29,6 +29,9 @@ public final class CategoryStyles {
     private static volatile List<Selector> selectors = List.of();
     private static final Map<String, String> CACHE =                              // 該当なしは ""
             CacheBuilder.newBuilder().maximumSize(8192).<String, String>build().asMap();
+
+    /** 翻訳キーが呪いのエンチャントかの判定。エンチャントはワールドごとの登録なので、client_side が設定する。 */
+    public static volatile Predicate<String> curse = key -> false;
 
     private CategoryStyles() {}
 
@@ -72,11 +75,7 @@ public final class CategoryStyles {
 
     @Nullable
     private static Selector parse(String k) {
-        if (k.equals("@enchantment:curse")) {
-            Lookup<net.minecraft.world.item.enchantment.Enchantment> l = new Lookup<>(
-                    () -> ForgeRegistries.ENCHANTMENTS, e -> e.getDescriptionId());
-            return new Selector(k, key -> { var e = l.get(key); return e != null && e.isCurse(); });
-        }
+        if (k.equals("@enchantment:curse")) return new Selector(k, key -> curse.test(key));
         if (k.startsWith("@item:#")) {
             ResourceLocation id = ResourceLocation.tryParse(k.substring("@item:#".length()));
             if (id == null) return null;
@@ -95,11 +94,11 @@ public final class CategoryStyles {
         return null;
     }
 
-    private static final Lookup<Item> ITEMS = new Lookup<>(() -> ForgeRegistries.ITEMS, i -> i.getDescriptionId());
+    private static final Lookup<Item> ITEMS = new Lookup<>(() -> BuiltInRegistries.ITEM, i -> i.getDescriptionId());
     private static final Lookup<net.minecraft.world.entity.EntityType<?>> ENTITIES =
-            new Lookup<>(() -> ForgeRegistries.ENTITY_TYPES, t -> t.getDescriptionId());
+            new Lookup<>(() -> BuiltInRegistries.ENTITY_TYPE, t -> t.getDescriptionId());
     private static final Lookup<net.minecraft.world.entity.ai.attributes.Attribute> ATTRIBUTES =
-            new Lookup<>(() -> ForgeRegistries.ATTRIBUTES, a -> a.getDescriptionId());
+            new Lookup<>(() -> BuiltInRegistries.ATTRIBUTE, a -> a.getDescriptionId());
 
     /** 翻訳キー → 登録物の対応表。最初に使うときに1回だけ作る(登録は起動時に終わっている)。 */
     private static final class Lookup<T> {

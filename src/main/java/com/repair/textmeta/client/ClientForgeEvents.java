@@ -7,20 +7,20 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.ClientChatReceivedEvent;
-import net.minecraftforge.client.event.RegisterClientCommandsEvent;
-import net.minecraftforge.client.event.RenderGuiOverlayEvent;
-import net.minecraftforge.client.event.ScreenEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.player.ItemTooltipEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
+import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 import java.util.List;
 
-@Mod.EventBusSubscriber(modid = TextMetaMod.MODID, value = Dist.CLIENT)
+@EventBusSubscriber(modid = TextMetaMod.MODID, value = Dist.CLIENT)
 public final class ClientForgeEvents {
     private ClientForgeEvents() {}
 
@@ -68,18 +68,16 @@ public final class ClientForgeEvents {
 
     /** 演出を表示場所ごとに切り替えるための印(HUD の各パーツ)。 */
     @SubscribeEvent
-    public static void onOverlayPre(RenderGuiOverlayEvent.Pre e) { TextContext.setOverlay(TextContext.ofOverlay(e.getOverlay().id())); }
+    public static void onOverlayPre(RenderGuiLayerEvent.Pre e) { TextContext.setOverlay(TextContext.ofOverlay(e.getName())); }
 
     @SubscribeEvent
-    public static void onOverlayPost(RenderGuiOverlayEvent.Post e) { TextContext.clearOverlay(); }
+    public static void onOverlayPost(RenderGuiLayerEvent.Post e) { TextContext.clearOverlay(); }
 
     /** 例外などで終了処理が呼ばれなかった場合に備え、フレームの先頭で表示場所の印を初期化する。 */
     @SubscribeEvent
-    public static void onRenderTick(TickEvent.RenderTickEvent e) {
-        if (e.phase == TickEvent.Phase.START) {
-            TextContext.reset();
-            BookPreview.rawEditor = false;
-        }
+    public static void onRenderTick(RenderFrameEvent.Pre e) {
+        TextContext.reset();
+        BookPreview.rawEditor = false;
     }
 
     /**
@@ -105,7 +103,8 @@ public final class ClientForgeEvents {
 
     /** タグが届いたら、タグを使う分類指定を判定し直す。 */
     @SubscribeEvent
-    public static void onTagsUpdated(net.minecraftforge.event.TagsUpdatedEvent e) {
+    public static void onTagsUpdated(net.neoforged.neoforge.event.TagsUpdatedEvent e) {
+        CurseKeys.invalidate();
         com.repair.textmeta.api.CategoryStyles.invalidate();
         com.repair.textmeta.api.TextRules.invalidateKeys();
         TextMetaApi.invalidateKeyCache();
@@ -113,12 +112,12 @@ public final class ClientForgeEvents {
 
     /** ボスバー名の差し替え用に、これから描くバーを覚える。 */
     @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void onBossBar(net.minecraftforge.client.event.CustomizeGuiOverlayEvent.BossEventProgress e) {
+    public static void onBossBar(net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent.BossEventProgress e) {
         BossBarNames.begin(e.getBossEvent());
     }
 
     @SubscribeEvent
-    public static void onLoggingOut(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) {
+    public static void onLoggingOut(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) {
         com.repair.textmeta.api.TextMetaApi.clearBossBarStyles();
     }
 

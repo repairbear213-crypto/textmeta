@@ -47,12 +47,12 @@ public final class TextContext {
     /** Forge の HUD オーバーレイ ID → 表示場所。割り当てのない HUD は SCREEN(その他の GUI)扱い。 */
     static int ofOverlay(ResourceLocation id) {
         return switch (id.getPath()) {
-            case "chat_panel" -> CHAT;
-            case "boss_event_progress" -> BOSSBAR;
-            case "title_text" -> TITLE;
-            case "record_overlay" -> ACTIONBAR;
-            case "item_name" -> ITEM_NAME;
-            case "scoreboard" -> SCOREBOARD;
+            case "chat" -> CHAT;
+            case "boss_overlay" -> BOSSBAR;
+            case "title" -> TITLE;
+            case "overlay_message" -> ACTIONBAR;
+            case "selected_item_name" -> ITEM_NAME;
+            case "scoreboard_sidebar" -> SCOREBOARD;
             default -> SCREEN;
         };
     }

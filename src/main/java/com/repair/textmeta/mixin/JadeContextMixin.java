@@ -16,13 +16,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets = "snownee.jade.util.ClientProxy", remap = false)
 public abstract class JadeContextMixin {
-    @Inject(method = "onRenderTick(Lnet/minecraft/client/gui/GuiGraphics;)V", at = @At("HEAD"), remap = false, require = 0)
-    private static void textmeta$jadeStart(GuiGraphics graphics, CallbackInfo ci) {
+    @Inject(method = "onRenderTick(Lnet/minecraft/client/gui/GuiGraphics;F)V", at = @At("HEAD"), remap = false, require = 0)
+    private static void textmeta$jadeStart(GuiGraphics graphics, float partialTick, CallbackInfo ci) {
         TextContext.enterJade();
     }
 
-    @Inject(method = "onRenderTick(Lnet/minecraft/client/gui/GuiGraphics;)V", at = @At("RETURN"), remap = false, require = 0)
-    private static void textmeta$jadeEnd(GuiGraphics graphics, CallbackInfo ci) {
+    @Inject(method = "onRenderTick(Lnet/minecraft/client/gui/GuiGraphics;F)V", at = @At("RETURN"), remap = false, require = 0)
+    private static void textmeta$jadeEnd(GuiGraphics graphics, float partialTick, CallbackInfo ci) {
         TextContext.exitJade();
     }
 }

@@ -1,4 +1,7 @@
 {
+  "textmeta.configuration.title": "TextMetaの設定",
+  "textmeta.configuration.section.textmeta.client.toml": "client_sideの設定",
+  "textmeta.configuration.section.textmeta.client.toml.title": "client_sideの設定",
   "textmeta.config.animations": "文字の演出",
   "textmeta.config.animations.tooltip": "文字のアニメーションを再生します。",
   "textmeta.config.rubyScale": "ルビの大きさ",

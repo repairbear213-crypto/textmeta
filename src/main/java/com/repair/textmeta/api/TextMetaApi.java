@@ -9,7 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentContents;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
-import net.minecraft.network.chat.contents.LiteralContents;
+import net.minecraft.network.chat.contents.PlainTextContents;
 import net.minecraft.network.chat.contents.TranslatableContents;
 
 import javax.annotation.Nullable;
@@ -231,12 +231,12 @@ public final class TextMetaApi {
      */
     public static MutableComponent withMeta(Component c, String body) {
         TextMeta m = TextMetaParser.parseMeta(body, true);
-        return m == null ? MutableComponent.create(ComponentContents.EMPTY).append(c) : withMeta(c, m);
+        return m == null ? MutableComponent.create(net.minecraft.network.chat.contents.PlainTextContents.EMPTY).append(c) : withMeta(c, m);
     }
 
     /** 既存の Component の文字に、演出(メタデータ)を重ねる。 */
     public static MutableComponent withMeta(Component c, TextMeta meta) {
-        MutableComponent out = MutableComponent.create(ComponentContents.EMPTY);
+        MutableComponent out = MutableComponent.create(net.minecraft.network.chat.contents.PlainTextContents.EMPTY);
         out.setStyle(meta.toStyle());
         out.append(c);
         return out;
@@ -458,7 +458,7 @@ public final class TextMetaApi {
         // すでに演出が適用されている部分は、色を含めてそのまま使う
         if (isOurs(c)) { ours[0] = true; return c; }
         ComponentContents ct = c.getContents();
-        if (depth > MAX_DEPTH || (ct instanceof LiteralContents && DONE.contains(c))) return c;
+        if (depth > MAX_DEPTH || (ct instanceof PlainTextContents.LiteralContents && DONE.contains(c))) return c;
         if (ct instanceof TranslatableContents tc) {
             Object[] args = tc.getArgs().clone();
             for (int i = 0; i < args.length; i++) {
@@ -502,7 +502,7 @@ public final class TextMetaApi {
     }
 
     private static boolean ownMarkup(Component c, ComponentContents ct) {
-        if (ct instanceof LiteralContents lit) {
+        if (ct instanceof PlainTextContents.LiteralContents lit) {
             if (DONE.contains(c)) return false;
             String t = lit.text();
             if (TextMetaParser.hasMarkup(t)) return true;
@@ -538,8 +538,8 @@ public final class TextMetaApi {
         Style style = c.getStyle();
         MutableComponent res;
 
-        if (ct instanceof LiteralContents lit && own) {
-            res = MutableComponent.create(ComponentContents.EMPTY);
+        if (ct instanceof PlainTextContents.LiteralContents lit && own) {
+            res = MutableComponent.create(net.minecraft.network.chat.contents.PlainTextContents.EMPTY);
             String src = TextMetaParser.hasMarkup(lit.text()) ? lit.text() : TextRules.toMarkup(lit.text());
             res.append(parseCached(src != null ? src : lit.text()));
         } else if (ct instanceof TranslatableContents tc) {
@@ -577,7 +577,7 @@ public final class TextMetaApi {
             }
             if (templ == null && strip) templ = fromTemplate(tc, na, true);
             if (templ != null) {
-                res = MutableComponent.create(ComponentContents.EMPTY);
+                res = MutableComponent.create(net.minecraft.network.chat.contents.PlainTextContents.EMPTY);
                 res.append(templ);
             } else {
                 res = MutableComponent.create(changed ? new TranslatableContents(tc.getKey(), tc.getFallback(), na) : tc);
@@ -595,7 +595,7 @@ public final class TextMetaApi {
                     // 外側は元の Style(UUID・ホバーなど)のままにして、演出の情報を持つ Style は内側のコンポーネントに載せる
                     style = style.withInsertion(ks.getInsertion());
                     res.setStyle(style);
-                    MutableComponent outer = MutableComponent.create(ComponentContents.EMPTY);
+                    MutableComponent outer = MutableComponent.create(net.minecraft.network.chat.contents.PlainTextContents.EMPTY);
                     outer.setStyle(explicit);
                     outer.append(res);
                     for (Component sib : c.getSiblings()) (all ? res : outer).append(sub(sib, depth + 1));
@@ -607,7 +607,7 @@ public final class TextMetaApi {
                     // 後ろに付け足された文(例: ワールド選択の「ゲームモード, チート, バージョン」)にまで、
                     // このキーの演出が及ばないようにする。演出は翻訳文だけに載せ、付け足しは元のスタイルのまま外側に並べる
                     res.setStyle(style);
-                    MutableComponent outer = MutableComponent.create(ComponentContents.EMPTY);
+                    MutableComponent outer = MutableComponent.create(net.minecraft.network.chat.contents.PlainTextContents.EMPTY);
                     outer.setStyle(explicit);
                     outer.append(res);
                     for (Component sib : c.getSiblings()) outer.append(sub(sib, depth + 1));
@@ -707,7 +707,7 @@ public final class TextMetaApi {
                 Object a = args[i];
                 if (a instanceof Component ac) {
                     // 文字だけの引数はルールの対象。名前などの翻訳される引数は、そのキー自身の指定のまま
-                    String markup = ac.getContents() instanceof LiteralContents lit && ac.getSiblings().isEmpty()
+                    String markup = ac.getContents() instanceof PlainTextContents.LiteralContents lit && ac.getSiblings().isEmpty()
                             && !isOurs(ac) && !TextMetaParser.hasMarkup(lit.text()) ? TextRules.toMarkup(lit.text(), key) : null;
                     if (markup == null) out.append((Component) processed[i]);
                     else {
@@ -759,8 +759,8 @@ public final class TextMetaApi {
     private static MutableComponent fill(Component node, Component[] args) {
         ComponentContents ct = node.getContents();
         MutableComponent res;
-        if (ct instanceof LiteralContents lit && hasSentinel(lit.text())) {
-            res = MutableComponent.create(ComponentContents.EMPTY);
+        if (ct instanceof PlainTextContents.LiteralContents lit && hasSentinel(lit.text())) {
+            res = MutableComponent.create(net.minecraft.network.chat.contents.PlainTextContents.EMPTY);
             String s = lit.text();
             int start = 0;
             for (int i = 0; i < s.length(); i++) {

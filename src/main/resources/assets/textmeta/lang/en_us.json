@@ -1,4 +1,7 @@
 {
+  "textmeta.configuration.title": "TextMeta settings",
+  "textmeta.configuration.section.textmeta.client.toml": "Client settings",
+  "textmeta.configuration.section.textmeta.client.toml.title": "Client settings",
   "textmeta.config.animations": "Text animations",
   "textmeta.config.animations.tooltip": "Play animated text effects.",
   "textmeta.config.rubyScale": "Ruby size",

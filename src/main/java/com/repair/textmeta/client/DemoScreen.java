@@ -323,10 +323,10 @@ public final class DemoScreen extends Screen {
 
     // ------------------------------------------------------------ 描画
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        renderBackground(g);
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        // super.render が背景 → ボタンの順に呼ぶので、本文は背景の直後に描く
+        super.renderBackground(g, mouseX, mouseY, partialTick);
         if (tab == Tab.EDITOR) renderEditor(g); else if (tab == Tab.SETTINGS) renderSettings(g); else renderList(g);
-        super.render(g, mouseX, mouseY, partialTick);
     }
 
     private void renderEditor(GuiGraphics g) {
@@ -430,7 +430,7 @@ public final class DemoScreen extends Screen {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double delta) {
         if (tab != Tab.EDITOR) {
             scroll = Mth.clamp(scroll - (float) delta * 20f, 0f, maxScroll());
             return true;
@@ -439,6 +439,6 @@ public final class DemoScreen extends Screen {
             editorScroll = Mth.clamp(editorScroll - (float) delta * 20f, 0f, editorMaxScroll());
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, delta);
+        return super.mouseScrolled(mouseX, mouseY, deltaX, delta);
     }
 }

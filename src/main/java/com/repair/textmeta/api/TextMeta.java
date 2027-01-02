@@ -354,7 +354,7 @@ public final class TextMeta {
             switch (key) {
                 case "color", "colour" -> {
                     if (value != null) {
-                        TextColor c = TextColor.parseColor(value.trim().toLowerCase(Locale.ROOT));
+                        TextColor c = TextColor.parseColor(value.trim().toLowerCase(Locale.ROOT)).result().orElse(null);
                         if (c != null) color(c.getValue());
                     }
                 }
@@ -372,7 +372,7 @@ public final class TextMeta {
                 case "opacity", "alpha" -> { Float f = parseFloat(value); if (f != null) opacity(f); }
                 case "outline", "outline_color", "edge" -> {
                     if (value != null) {
-                        TextColor c = TextColor.parseColor(value.trim().toLowerCase(Locale.ROOT));
+                        TextColor c = TextColor.parseColor(value.trim().toLowerCase(Locale.ROOT)).result().orElse(null);
                         if (c != null) outline(c.getValue());
                     }
                 }
@@ -417,7 +417,7 @@ public final class TextMeta {
                 default -> {
                     if (value != null) extra(key, value);
                     else if (key.startsWith("#")) {                          // 短い書き方: 色だけ  "#A0522D"
-                        TextColor c = TextColor.parseColor(key);
+                        TextColor c = TextColor.parseColor(key).result().orElse(null);
                         if (c != null) color(c.getValue());
                     } else {                                                 // 短い書き方: 定義済みの名前付きスタイル  "wood"
                         String name = StyleRegistry.normalize(key);

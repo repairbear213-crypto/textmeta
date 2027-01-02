@@ -45,7 +45,7 @@ import java.util.regex.Pattern;
 public final class ResourceStyleLoader implements ResourceManagerReloadListener {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String STYLES_FILE = "textmeta_styles.json", STYLES_DIR = "textmeta_styles";
-    private static final ResourceLocation KEY_STYLES = new ResourceLocation("textmeta", "key_styles.json");
+    private static final ResourceLocation KEY_STYLES = ResourceLocation.fromNamespaceAndPath("textmeta", "key_styles.json");
     private static final String KEY_STYLES_DIR = "key_styles";
     private static final Pattern COLOR = Pattern.compile("(?<![A-Za-z_])(color|colour|outline)=([#A-Za-z0-9_]+)");
     private static final Pattern NAME = Pattern.compile("[a-z0-9_./-]{1,48}");
@@ -70,7 +70,7 @@ public final class ResourceStyleLoader implements ResourceManagerReloadListener 
         BUILT_IN.forEach((name, body) -> raw.put("textmeta:" + name, new KeyCopies.Def(body, 1.0)));
         Map<String, List<ResourceLocation>> folders = DefinitionFiles.listFolders(rm, STYLES_DIR);
         for (String ns : rm.getNamespaces()) {
-            for (DefinitionFiles.Source src : DefinitionFiles.sources(rm, order, new ResourceLocation(ns, STYLES_FILE), folders.get(ns))) {
+            for (DefinitionFiles.Source src : DefinitionFiles.sources(rm, order, ResourceLocation.fromNamespaceAndPath(ns, STYLES_FILE), folders.get(ns))) {
                 DefinitionFiles.Loaded f = DefinitionFiles.load(src);
                 if (f == null) continue;
                 forEachDefinition(f, (name, body) -> {
@@ -204,7 +204,7 @@ public final class ResourceStyleLoader implements ResourceManagerReloadListener 
         Matcher color = COLOR.matcher(body);
         while (color.find()) {
             String v = color.group(2).toLowerCase(Locale.ROOT);
-            if (!v.equals("none") && TextColor.parseColor(v) == null) {
+            if (!v.equals("none") && TextColor.parseColor(v).result().orElse(null) == null) {
                 LOGGER.warn("[textmeta] '{}': unknown colour '{}' in \"{}\"", key, color.group(2), body);
             }
         }

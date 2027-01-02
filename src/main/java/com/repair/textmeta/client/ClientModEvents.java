@@ -2,13 +2,13 @@ package com.repair.textmeta.client;
 
 import com.repair.textmeta.TextMetaMod;
 import com.repair.textmeta.config.ClientConfig;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.config.ModConfigEvent;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.config.ModConfigEvent;
 
-@Mod.EventBusSubscriber(modid = TextMetaMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@EventBusSubscriber(modid = TextMetaMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class ClientModEvents {
     private ClientModEvents() {}
 
@@ -24,6 +24,7 @@ public final class ClientModEvents {
 
     @SubscribeEvent
     public static void onReloadListeners(RegisterClientReloadListenersEvent e) {
+        com.repair.textmeta.api.CategoryStyles.curse = CurseKeys::contains;
         e.registerReloadListener(new ResourceStyleLoader());
         e.registerReloadListener(new TooltipLinesLoader());
         e.registerReloadListener(new TextRulesLoader());

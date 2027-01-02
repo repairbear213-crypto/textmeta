@@ -1,73 +1,44 @@
 plugins {
-    id 'eclipse'
-    id 'idea'
-    id 'maven-publish'
-    id 'net.minecraftforge.gradle' version '[6.0.16,6.2)'
-    id 'org.spongepowered.mixin' version '0.7.+'
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.152'
 }
 
 version = mod_version
 group = mod_group_id
 
-base { archivesName = "${mod_id}-${minecraft_version}" }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(17)
-
-minecraft {
-    mappings channel: 'official', version: minecraft_version
-    copyIdeResources = true
+neoForge {
+    version = project.neo_version
     runs {
-        configureEach {
-            workingDirectory project.file('run')
-            property 'forge.logging.markers', 'REGISTRIES'
-            property 'forge.logging.console.level', 'debug'
-            property 'mixin.env.remapRefMap', 'true'
-            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
-            mods { "${mod_id}" { source sourceSets.main } }
+        client { client() }
+        server {
+            server()
+            programArgument '--nogui'
         }
-        client { }
-        server { args '--nogui' }
+    }
+    mods {
+        "${mod_id}" { sourceSet(sourceSets.main) }
     }
 }
 
-mixin {
-    add sourceSets.main, "textmeta.refmap.json"
-    config "textmeta.mixins.json"
-    config "textmeta.compat.mixins.json"
-}
-
-sourceSets.main.resources { srcDir 'src/generated/resources' }
-
-dependencies {
-    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
-    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
-}
-
-tasks.named('processResources', ProcessResources).configure {
+var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
     var replaceProperties = [
-        minecraft_version: minecraft_version, minecraft_version_range: minecraft_version_range,
-        forge_version: forge_version, forge_version_range: forge_version_range,
-        loader_version_range: loader_version_range,
-        mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version,
-        mod_authors: mod_authors, mod_description: mod_description, mod_url: mod_url,
+        minecraft_version_range: minecraft_version_range, neo_version_min: neo_version_min,
+        loader_version_range: loader_version_range, mod_id: mod_id, mod_name: mod_name,
+        mod_license: mod_license, mod_version: mod_version, mod_authors: mod_authors,
+        mod_description: mod_description, mod_url: mod_url,
     ]
     inputs.properties replaceProperties
-    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
-        expand replaceProperties + [project: project]
-    }
+    expand replaceProperties
+    from 'src/main/templates'
+    into layout.buildDirectory.dir('generated/sources/modMetadata')
 }
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
 
-tasks.named('jar', Jar).configure {
-    archiveFileName = "${mod_id}-${mod_version}-${minecraft_version}-forge.jar"
-    manifest {
-        attributes([
-            'Specification-Title': mod_id, 'Specification-Vendor': mod_authors,
-            'Specification-Version': '1', 'Implementation-Title': project.name,
-            'Implementation-Version': project.jar.archiveVersion,
-            'Implementation-Vendor': mod_authors
-        ])
-    }
-    finalizedBy 'reobfJar'
+tasks.named('jar', Jar) {
+    archiveFileName = "${mod_id}-${mod_version}-${minecraft_version}-neoforge.jar"
 }
 
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

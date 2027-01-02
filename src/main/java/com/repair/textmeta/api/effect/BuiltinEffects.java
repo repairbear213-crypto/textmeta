@@ -9,7 +9,7 @@ final class BuiltinEffects {
 
     private BuiltinEffects() {}
 
-    private static ResourceLocation id(String path) { return new ResourceLocation("textmeta", path); }
+    private static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath("textmeta", path); }
 
     private static void reg(String name, TextEffectFactory f, String summary, String params, String sample) {
         TextEffects.register(id(name), f, new EffectInfo(summary, params, sample));

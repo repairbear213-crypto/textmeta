@@ -3,7 +3,7 @@ package com.repair.textmeta.client;
 import com.mojang.logging.LogUtils;
 import com.repair.textmeta.config.ClientConfig;
 import net.minecraft.locale.Language;
-import net.minecraftforge.fml.ModList;
+import net.neoforged.fml.ModList;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;

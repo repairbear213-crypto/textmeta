@@ -266,7 +266,7 @@ public final class GlyphHooks {
                 basePose, mainRgb, a, st, thin);
     }
 
-    private static final boolean MODERN_UI = net.minecraftforge.fml.ModList.get().isLoaded("modernui");
+    private static final boolean MODERN_UI = net.neoforged.fml.ModList.get().isLoaded("modernui");
 
     /**
      * 線が細い字形か。縁取りのずらし量より線が細いと、8方向の写しの間に隙間が出てギザギザになる。

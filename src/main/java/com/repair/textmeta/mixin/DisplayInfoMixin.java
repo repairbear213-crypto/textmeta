@@ -16,6 +16,6 @@ public abstract class DisplayInfoMixin {
     @Inject(method = "<init>", at = @At("RETURN"))
     private void textmeta$register(CallbackInfo ci) {
         DisplayInfo self = (DisplayInfo) (Object) this;
-        AdvancementTypes.register(self.getTitle(), self.getDescription(), self.getFrame().getName());
+        AdvancementTypes.register(self.getTitle(), self.getDescription(), self.getType().getSerializedName());
     }
 }

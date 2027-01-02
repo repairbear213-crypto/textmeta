@@ -9,7 +9,6 @@ import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.slf4j.Logger;
 
 import javax.annotation.Nullable;
@@ -70,7 +69,7 @@ public final class TooltipLinesLoader implements ResourceManagerReloadListener {
         List<Object[]> tags = byTag;
         if (items.isEmpty() && tags.isEmpty()) return null;
         List<String> out = null;
-        ResourceLocation id = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        ResourceLocation id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
         if (id != null) {
             List<String> k = items.get(id.toString());
             if (k != null) out = new ArrayList<>(k);

@@ -1,7 +1,8 @@
 # TextMeta
 
-A mod for Minecraft Forge 1.20.1 and NeoForge 1.21.1 that lets you style text character by character: color, size, font, ruby (furigana) and animated effects. It works anywhere Minecraft shows text, such as chat, signs, tooltips, item names, boss bars, titles and the action bar.
+A mod for Minecraft NeoForge 1.21.1 that lets you style text character by character: color, size, font, ruby (furigana) and animated effects. It works anywhere Minecraft shows text, such as chat, signs, tooltips, item names, boss bars, titles and the action bar.
 
+- Minecraft 1.20.1 (Forge) is on the `main` branch.
 - mod ID: `textmeta` / License: MIT / Author: repairbear
 - Works on client_side only or server_side only. The server_side only adds the `/textmeta` commands. No other mod is required.
 
@@ -241,7 +242,7 @@ TextEffects.register(new ResourceLocation("mymod", "bounce"), params -> new MyEf
 
 ## Building
 
-Requires JDK 17.
+Requires JDK 21.
 
 ```
 ./gradlew build
@@ -249,6 +250,8 @@ Requires JDK 17.
 ```
 
 ## Config (`config/textmeta-client.toml`)
+
+The settings can also be changed from the mod list in game.
 
 `animations`, `effectIntensity` (0 to 1; lower = subtler movement), `effectLocations.*` (`world`, `chat`, `tooltip`, `bossBar`, `title`, `actionBar`, `itemName`, `scoreboard`, `screen`, `jade`, `book`: play effects only where you want), `disabledGroups` (names from `"_group"`; all of these can also be switched in the **Settings** tab of `/textmetademo`), `keepIconsPlain` (keeps icon glyphs, such as the hunger icons of icon resource packs, free of colour, outline and character-swap effects; on by default), `rubyScale`, `bookPreview`, `lightweight` (less drawing for outlines), `debugLog`, `markup.chat`, `markup.tooltip`, `markup.render`, `markup.tooltipRubySpacer`, `markup.signInput`
 

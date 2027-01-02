@@ -8,7 +8,7 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentContents;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.contents.LiteralContents;
+import net.minecraft.network.chat.contents.PlainTextContents;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -57,8 +57,8 @@ final class KeyInfo {
         if (depth > MAX_DEPTH || out.size() >= MAX_TREE_LINES) return;
         String body;
         if (c.getContents() instanceof TranslatableContents tc) body = "translate " + tc.getKey();
-        else if (c.getContents() instanceof LiteralContents lit) body = "text \"" + lit.text() + "\"";
-        else if (c.getContents() == ComponentContents.EMPTY) body = "empty";
+        else if (c.getContents() instanceof PlainTextContents.LiteralContents lit) body = "text \"" + lit.text() + "\"";
+        else if (c.getContents() == net.minecraft.network.chat.contents.PlainTextContents.EMPTY) body = "empty";
         else body = c.getContents().toString();
         if (c.getStyle().getColor() != null) body += " color=" + c.getStyle().getColor().serialize();
         out.add("  ".repeat(depth) + role + body);
@@ -97,7 +97,7 @@ final class KeyInfo {
         ItemStack stack = mc.player.getMainHandItem();
         if (!stack.isEmpty()) {
             keys.add(stack.getDescriptionId());
-            for (Component line : stack.getTooltipLines(mc.player, TooltipFlag.Default.NORMAL)) collect(line, keys, 0);
+            for (Component line : stack.getTooltipLines(net.minecraft.world.item.Item.TooltipContext.of(mc.level), mc.player, TooltipFlag.Default.NORMAL)) collect(line, keys, 0);
         } else if (mc.hitResult instanceof BlockHitResult block && block.getType() == HitResult.Type.BLOCK) {
             collect(mc.level.getBlockState(block.getBlockPos()).getBlock().getName(), keys, 0);
         } else if (mc.hitResult instanceof EntityHitResult entity) {

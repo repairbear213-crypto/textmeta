@@ -5,11 +5,11 @@ import com.repair.textmeta.TextMetaMod;
 import com.repair.textmeta.api.TextMetaApi;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
-import net.minecraftforge.event.RegisterCommandsEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
-@Mod.EventBusSubscriber(modid = TextMetaMod.MODID)
+@EventBusSubscriber(modid = TextMetaMod.MODID)
 public final class TextMetaCommands {
     private TextMetaCommands() {}
 

@@ -55,21 +55,22 @@ final class ShatterBuffer implements MultiBufferSource, VertexConsumer {
     }
 
     // ---------------------------------------------------------------- VertexConsumer(1頂点ずつ貯めて、4つで1枚を分割出力)
-    @Override public VertexConsumer vertex(double x, double y, double z) { px[n] = (float) x; py[n] = (float) y; pz[n] = (float) z; return this; }
-    @Override public VertexConsumer color(int r, int g, int b, int a) { cr[n] = r; cg[n] = g; cb[n] = b; ca[n] = a; return this; }
-    @Override public VertexConsumer uv(float u, float v) { pu[n] = u; pv[n] = v; return this; }
-    @Override public VertexConsumer overlayCoords(int u, int v) { return this; }
-    @Override public VertexConsumer uv2(int u, int v) { l1[n] = u; l2[n] = v; return this; }
-    @Override public VertexConsumer normal(float x, float y, float z) { return this; }
-    @Override public void defaultColor(int r, int g, int b, int a) {}
-    @Override public void unsetDefaultColor() {}
+    @Override public VertexConsumer addVertex(float x, float y, float z) { px[n] = x; py[n] = y; pz[n] = z; return this; }
+    @Override public VertexConsumer setColor(int r, int g, int b, int a) { cr[n] = r; cg[n] = g; cb[n] = b; ca[n] = a; return this; }
+    @Override public VertexConsumer setUv(float u, float v) { pu[n] = u; pv[n] = v; return this; }
+    @Override public VertexConsumer setUv1(int u, int v) { return this; }
+    @Override public VertexConsumer setNormal(float x, float y, float z) { return this; }
 
+    /** 文字の頂点は、光の値(setLight → setUv2)が最後に設定される。 */
     @Override
-    public void endVertex() {
+    public VertexConsumer setUv2(int u, int v) {
+        l1[n] = u;
+        l2[n] = v;
         if (++n >= 4) {
             n = 0;
             emit();
         }
+        return this;
     }
 
     private static int hash(int a, int b) {
@@ -111,10 +112,9 @@ final class ShatterBuffer implements MultiBufferSource, VertexConsumer {
 
     private void put(VertexConsumer o, float s, float t, float ax, float ay, float bx, float by,
                      float au, float av, float bu, float bv, float ox, float oy, int alpha) {
-        o.vertex(px[0] + s * ax + t * bx + ox, py[0] + s * ay + t * by + oy, pz[0])
-                .color(cr[0], cg[0], cb[0], alpha)
-                .uv(pu[0] + s * au + t * bu, pv[0] + s * av + t * bv)
-                .uv2(l1[0], l2[0])
-                .endVertex();
+        o.addVertex(px[0] + s * ax + t * bx + ox, py[0] + s * ay + t * by + oy, pz[0])
+                .setColor(cr[0], cg[0], cb[0], alpha)
+                .setUv(pu[0] + s * au + t * bu, pv[0] + s * av + t * bv)
+                .setUv2(l1[0], l2[0]);
     }
 }

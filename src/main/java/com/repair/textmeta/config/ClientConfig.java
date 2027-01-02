@@ -1,25 +1,25 @@
 package com.repair.textmeta.config;
 
 import com.repair.textmeta.client.TextContext;
-import net.minecraftforge.common.ForgeConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
-/** 描画ホットパスで ForgeConfigSpec を直接読まないよう、値は static フィールドへ焼き込む。 */
+/** 描画ホットパスで ModConfigSpec を直接読まないよう、値は static フィールドへ焼き込む。 */
 public final class ClientConfig {
-    public static final ForgeConfigSpec SPEC;
-    private static final ForgeConfigSpec.BooleanValue ANIMATIONS;
-    private static final ForgeConfigSpec.BooleanValue MARKUP_CHAT;
-    private static final ForgeConfigSpec.BooleanValue MARKUP_TOOLTIP;
-    private static final ForgeConfigSpec.BooleanValue MARKUP_RENDER;
-    private static final ForgeConfigSpec.BooleanValue RUBY_SPACER;
-    private static final ForgeConfigSpec.BooleanValue SIGN_INPUT;
-    private static final ForgeConfigSpec.BooleanValue KEEP_ICONS_PLAIN;
-    private static final ForgeConfigSpec.BooleanValue BOOK_PREVIEW;
-    private static final ForgeConfigSpec.BooleanValue LIGHTWEIGHT;
-    private static final ForgeConfigSpec.BooleanValue DEBUG_LOG;
-    private static final ForgeConfigSpec.DoubleValue RUBY_SCALE;
-    private static final ForgeConfigSpec.DoubleValue EFFECT_INTENSITY;
-    private static final ForgeConfigSpec.BooleanValue[] LOCATIONS = new ForgeConfigSpec.BooleanValue[TextContext.COUNT];
-    private static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> DISABLED_GROUPS;
+    public static final ModConfigSpec SPEC;
+    private static final ModConfigSpec.BooleanValue ANIMATIONS;
+    private static final ModConfigSpec.BooleanValue MARKUP_CHAT;
+    private static final ModConfigSpec.BooleanValue MARKUP_TOOLTIP;
+    private static final ModConfigSpec.BooleanValue MARKUP_RENDER;
+    private static final ModConfigSpec.BooleanValue RUBY_SPACER;
+    private static final ModConfigSpec.BooleanValue SIGN_INPUT;
+    private static final ModConfigSpec.BooleanValue KEEP_ICONS_PLAIN;
+    private static final ModConfigSpec.BooleanValue BOOK_PREVIEW;
+    private static final ModConfigSpec.BooleanValue LIGHTWEIGHT;
+    private static final ModConfigSpec.BooleanValue DEBUG_LOG;
+    private static final ModConfigSpec.DoubleValue RUBY_SCALE;
+    private static final ModConfigSpec.DoubleValue EFFECT_INTENSITY;
+    private static final ModConfigSpec.BooleanValue[] LOCATIONS = new ModConfigSpec.BooleanValue[TextContext.COUNT];
+    private static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> DISABLED_GROUPS;
 
     public static volatile boolean animations = true;
     public static volatile boolean markupChat = true;
@@ -42,7 +42,7 @@ public final class ClientConfig {
 
     static {
         java.util.Arrays.fill(effectLocations, true);      // 設定を読み込むまでの既定値
-        ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
+        ModConfigSpec.Builder b = new ModConfigSpec.Builder();
         ANIMATIONS = b.comment("Enable animated text effects. Disable for accessibility/performance (size/ruby still apply).")
                 .translation("textmeta.config.animations")
                 .define("animations", true);
@@ -64,7 +64,7 @@ public final class ClientConfig {
         DISABLED_GROUPS = b.comment("Definition files that declare \"_group\": \"name\" can be switched off by listing the name here, e.g. [\"my_addon\"].",
                         "Applied on the next resource reload (F3+T) or from the settings tab of /textmetademo.")
                 .translation("textmeta.config.disabledGroups")
-                .defineListAllowEmpty("disabledGroups", java.util.List.of(), o -> o instanceof String);
+                .defineListAllowEmpty("disabledGroups", java.util.List.of(), () -> "", o -> o instanceof String);
         KEEP_ICONS_PLAIN = b.comment("Keep icon glyphs (private use characters, such as the hunger icons of icon resource packs) free of colour, outline and character-swap effects.",
                         "Movement, size and fade still apply to them.")
                 .translation("textmeta.config.keepIconsPlain")

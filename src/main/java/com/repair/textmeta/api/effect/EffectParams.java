@@ -57,7 +57,7 @@ public final class EffectParams {
         String v = str(key, null);
         if (v == null) return def;
         if (v.isEmpty() || v.equals("none")) return -1;
-        TextColor c = TextColor.parseColor(v);
+        TextColor c = TextColor.parseColor(v).result().orElse(null);
         return c == null ? def : (c.getValue() & 0xFFFFFF);
     }
 }
